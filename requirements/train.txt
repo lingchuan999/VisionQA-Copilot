@@ -1,0 +1,4 @@
+# VisionQA Copilot 训练与导出环境依赖 (.venv-train)
+# 安装命令: uv pip install --python .venv-train/bin/python -r requirements/train.txt
+ultralytics>=8.3.0
+pyyaml>=6.0

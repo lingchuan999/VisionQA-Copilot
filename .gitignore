@@ -12,6 +12,8 @@ models/
 datasets/
 data/
 runs/
+*.pt
+*.onnx
 
 # OS & Editor
 .DS_Store

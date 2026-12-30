@@ -1,0 +1,6 @@
+# VisionQA Copilot 应用服务环境依赖 (.venv-app，纯 CPU 视觉推理，不装 CUDA PyTorch)
+# 安装命令: uv pip install --python .venv-app/bin/python -r requirements/app.txt
+onnxruntime>=1.19.0
+opencv-python-headless>=4.10.0
+numpy>=1.26.0
+pyyaml>=6.0

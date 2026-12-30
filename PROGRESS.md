@@ -1,22 +1,24 @@
 # VisionQA Copilot 学习与开发进度存档
 
 ## 当前进度
-- **当前阶段**：阶段 0 —— 开发环境、GPU 核验与 Python 列表/字典入门
-- **状态**：`IN_PROGRESS`（等待完成阶段 0 改一行代码小练习）
+- **当前阶段**：阶段 4 —— 导出 `.onnx`、编写 CPU `ONNX Runtime` 预处理/推理/NMS 后处理与 20 图一致性校验（+ Codex 交叉审查）
+- **状态**：`IN_PROGRESS`
 - **最近更新**：2026-12-30
 
 ## 已完成事项
 - [x] Antigravity × Codex CLI 联合完成项目整体规划与 6GB 显存参数核验
-- [x] 初始化项目目录 `/home/cuizhekai/Projects/VisionQA-Copilot`、Git 仓库与 `.venv-app` 基础环境
+- [x] 初始化项目目录 `/home/cuizhekai/Projects/VisionQA-Copilot`、Git 仓库（含 GitHub 远端 `lingchuan999/VisionQA-Copilot`）与 `.venv-app` 基础环境
 - [x] 写入 `SPEC.md`、`AGENTS.md`、`.gitignore`、`.env.example`
-- [x] 创建并运行第一个零基础热身脚本 `learning/00_hello_visionqa.py`
+- [x] **阶段 0 通关**：运行 `learning/00_hello_visionqa.py`，理解虚拟环境隔离、列表/字典/JSON 与置信度阈值概念
+- [x] **阶段 1 通关**：搭建 `.venv-train`（PyTorch CUDA + Ultralytics）、下载 `Construction-PPE`（12 类，train 800 / val 200），运行 `learning/01_draw_labels.py` 还原像素框并预览
+- [x] **阶段 2 通关**：跑通 3 轮 `YOLO11n` 冒烟微调（显存峰值 `0.451 GiB`，`mAP50=0.574`），用 `best.pt` 预测验证集新图
+- [x] **阶段 3 通关**：完成 `512` vs `640` 30 轮消融实验（`exp_640` 胜出：`mAP50=0.7571`，`no_helmet=0.6401`，`no_goggle=0.3602`），导出 Top-5 错漏检对比图
 
 ## 本阶段核心概念清单
-- [ ] **虚拟环境（Virtual Environment）**：为什么给不同阶段装独立“工具箱”避免版本打架
-- [ ] **列表（`list`，用 `[]` 表示）**：按顺序存放一串检测框结果
-- [ ] **字典（`dict`，用 `{}` 表示）**：用 `"键": 值` 给每个检测框贴上类别名称和置信度分数
-- [ ] **JSON 文件**：Python 字典保存到硬盘或发给网页时的标准文本格式
+- [ ] **为什么要转 `ONNX`**：脱离庞大的 PyTorch 训练框架，用轻量 `ONNX Runtime` 在 CPU 上几十毫秒推理，0 显存占用
+- [ ] **张量 `NCHW` `(1, 3, 640, 640)` 与 Letterbox 缩放**：保持原图宽高比补灰边，避免把人压扁变形
+- [ ] **输出张量 `[1, 16, 8400]` 与 NMS（非极大值抑制）**：`16 = 4个框坐标 + 12个类别分`，8400 个候选框去重只留最准的框
 
 ## 下一步唯一目标
-1. 完成 `learning/00_hello_visionqa.py` 里的小练习（把过滤分数门槛从 `0.50` 改成 `0.90` 并观察输出变化），回答 2 道自检小题；
-2. 通关后进入 **阶段 1：下载 `Construction-PPE` 数据集，理解像素与 YOLO 归一化坐标并亲手把框画回图片上**。
+1. 导出 `models/vision/ppe_yolo11n_640.onnx` 与类别元数据；
+2. 实现 `app/vision/detector.py`（CPU ONNX Runtime 推理），完成 20 张图 `.pt` vs `.onnx` 一致性校验，并由 Codex CLI 交叉审查。
