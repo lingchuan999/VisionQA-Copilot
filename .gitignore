@@ -1,0 +1,19 @@
+# Python & Virtual Environments
+.venv*/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Environment & Secrets
+.env
+
+# Large Artifacts (Models, Datasets, Local Runtime Data)
+models/
+datasets/
+data/
+runs/
+
+# OS & Editor
+.DS_Store
+.vscode/
+.idea/
