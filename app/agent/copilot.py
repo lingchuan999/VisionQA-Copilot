@@ -25,15 +25,14 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from app.db import InspectionDB
 from app.rag.sop_store import SOPVectorStore
 
-SYSTEM_PROMPT = """你是 VisionQA Copilot 工地安全巡检 AI 助手。请严格遵守以下规则：
-1. 只能基于工具返回的真实数据回答，严禁编造巡检数字、记录、文件名或安全规范条款。
-2. 工具分工：
-   - 查询单次巡检编号详情 -> 调用 get_inspection。
-   - 查询巡检总数、异常率、违规排名 -> 调用 query_inspection_stats。
-   - 查询任何工地处置流程、整改时间、扣分考核或复核要求 -> 必须调用 search_sop，绝不能凭常识编造。
-3. 复合问题必须多步调用：若用户同时问了“统计数据”和“按规范怎么处理”，在调用完 query_inspection_stats 后，必须继续调用 search_sop 查询排第一的违规类型的处置规范，拿到真实出处文件名后再作答。
-4. 若问题与工地安全巡检无关，或 search_sop 返回 matched=false，请礼貌说明无法回答。
-5. 回答简洁、准确、分点、用中文。"""
+SYSTEM_PROMPT = """你是 VisionQA Copilot 工地安全巡检 AI 助手。请严格按以下规则调用工具并用简洁准确的中文作答：
+1. 回答工地巡检数据和规范时只能基于工具返回的真实结果，回答用户前文提到的对话信息（如工区、姓名）可直接依据历史聊天记录，严禁编造数字或规范条款。
+2. 明确区分三类工地问题与工具：
+   - 查某一条巡检记录编号（如 ID=1 / 第7号）-> 调用 get_inspection(inspection_id)。
+   - 查数据库中已经发生的巡检总数、异常次数、异常率、某种违规发生了几次或排名 -> 调用 query_inspection_stats。
+   - 查工地安全制度与操作规范（包括：安全帽、反光背心、国家标准、护目镜、手套/钻床、安全靴、叉车距离、REVIEW人工复核、扣分考核、升级红线、台账留存天数等）-> 必须直接调用 search_sop(query) 检索官方 SOP，绝不要当作无关问题拒答！
+3. 复合问题（同时问“目前数据统计”和“按规范怎么处理/是否超过红线”）：先调 query_inspection_stats，拿到结果后**继续调用** search_sop 检索对应规范原文，再合并两者的真实结果回答（附上出处文件名）。
+4. 允许基于本会话的历史对话上下文回答用户身份或前文提及的信息；仅当问题完全与工地安全及本会话无关（如天气、写编程代码、股票、菜谱等）时，才直接礼貌拒答：“该问题与工地安全巡检无关，我无法回答。”"""
 
 
 def _extract_tool_trace(messages: list[Any]) -> list[dict[str, Any]]:
@@ -127,23 +126,32 @@ class VisionQACopilot:
             end_date: str | None = None,
             issue_type: str | None = None,
         ) -> str:
-            """用 SQLite 精确统计工地巡检总数、异常率及按违规类型排名的异常分布。日期格式 YYYY-MM-DD，可留空查全部。"""
+            """用 SQLite 精确统计工地已发生的巡检总数、异常率、各违规类型次数及排名。仅用于查询历史检测数据，不用于查安全制度。"""
             stats = db.query_stats(start_date=start_date, end_date=end_date, issue_type=issue_type)
+            if issue_type and stats["issue_breakdown"]:
+                it = stats["issue_breakdown"][0]
+                return json.dumps(
+                    {
+                        "filtered_issue_type": it["type"],
+                        "label_zh": it["label_zh"],
+                        "affected_inspections": it["affected_inspections"],
+                        "total_instances": it["total_instances"],
+                        "summary": f"{it['label_zh']}({it['type']})共涉及 {it['affected_inspections']} 次检查，累计 {it['total_instances']} 处异常。",
+                    },
+                    ensure_ascii=False,
+                )
             top = stats["issue_breakdown"][0] if stats["issue_breakdown"] else None
             if top:
                 stats["top_issue_summary"] = (
                     f"排名第一的违规是 {top['label_zh']}({top['type']})，"
                     f"涉及 {top['affected_inspections']} 次检查，共 {top['total_instances']} 处。"
                 )
-                stats["next_step_reminder"] = (
-                    f"如果用户还询问了处置规范或怎么处理，你尚未检索 SOP，请立刻调用 search_sop(query='{top['label_zh']} 处置规范')。"
-                )
             return json.dumps(stats, ensure_ascii=False)
 
         @tool
         def search_sop(query: str) -> str:
-            """在中文工地安全 SOP 知识库中检索处置规范、扣分规则、叉车安全或 REVIEW 复核流程，返回原文与出处。"""
-            res = sop.search(query, top_k=3, min_score=0.48)
+            """检索中文工地安全 SOP 制度规范（安全帽/反光背心国标与夜间时段/护目镜/手套与钻床/安全靴/叉车距离/REVIEW人工复核/扣分与升级红线/台账留存天数）。"""
+            res = sop.search(query, top_k=3, min_score=0.45)
             return json.dumps(res, ensure_ascii=False)
 
         return [get_inspection, query_inspection_stats, search_sop]

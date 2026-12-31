@@ -182,6 +182,16 @@ class InspectionDB:
             status_counts[r["status"]] = int(r["cnt"])
         total_inspections = sum(status_counts.values())
 
+        # 兼容中文别名输入（如 "未戴安全帽" -> "no_helmet"），避免小模型传中文查空
+        zh_to_en = {
+            "未戴安全帽": "no_helmet", "安全帽": "no_helmet",
+            "未穿反光衣": "no_vest", "反光衣": "no_vest", "反光背心": "no_vest",
+            "未戴护目镜": "no_goggle", "护目镜": "no_goggle",
+            "未戴手套": "no_gloves", "手套": "no_gloves",
+            "未穿安全靴": "no_boots", "安全靴": "no_boots",
+        }
+        norm_issue_type = zh_to_en.get(issue_type.strip(), issue_type.strip()) if issue_type else None
+
         # 明确区分：异常图片数 (affected_inspections) vs 异常框累计次数 (total_instances)
         by_issue_type: dict[str, dict[str, Any]] = {}
         for r in issue_rows:
@@ -189,7 +199,7 @@ class InspectionDB:
                 continue
             for it in json.loads(r["issues_json"]):
                 t = it["type"]
-                if issue_type and t != issue_type:
+                if norm_issue_type and t != norm_issue_type:
                     continue
                 bucket = by_issue_type.setdefault(
                     t,

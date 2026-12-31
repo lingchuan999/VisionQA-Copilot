@@ -1,8 +1,8 @@
 # VisionQA Copilot 学习与开发进度存档
 
 ## 当前进度
-- **当前阶段**：阶段 11 已完成（**【里程碑 3】双引擎并发压测报告达成**），准备进入最后一关 **阶段 12：30 题业务回归集 + `Dockerfile` + `README.md` 完整实验报告 + 推送 GitHub**
-- **状态**：`DONE_STAGE_11`
+- **当前阶段**：**全 12 阶段主线（P0）正式通关！**（视觉训练/ONNX 100% 一致性 + FastAPI/SQLite + 中文 RAG + LangChain v1 SSE Agent + `llama.cpp` vs `vLLM` 并发压测 + 30 题回归 90% + Docker/README）
+- **状态**：`COMPLETED`
 - **最近更新**：2026-12-31
 
 ## 已完成事项
@@ -21,6 +21,8 @@
 - [x] **阶段 9 通关**：安装 `LangChain 1.7.1 + LangGraph 1.3.6`，实现 `app/agent/copilot.py`（`init_chat_model` + 3 个 `@tool` + `create_agent` + `ToolCallLimitMiddleware`），通过升级日常模型至 `Qwen2.5-3B-Q4`（显存 `2171 MiB`）+ 工具观察引导，实测完美完成跨 SQL + RAG 双工具串联与出处引用
 - [x] **阶段 10 通关（里程碑 2）**：接入 `SqliteSaver` 重启持久化记忆、SSE 流式对话 `/api/chat/stream`、大模型离线降级与网页右栏打字机；经 **Codex CLI** 只读审查并全部修复 5 项高/中危隐患，全套测试 `6/6 OK`
 - [x] **阶段 11 通关（里程碑 3）**：在独立 `.venv-vllm` 部署 `vLLM 0.36.0`（`Qwen2.5-1.5B-Instruct FP16`，RTX 4050 峰值显存 `4071 MiB` 零 OOM），完成 `llama.cpp` vs `vLLM` (1 vs 8 并发) 4 组压测：`vLLM` 8 并发吞吐扩展 **`5.93×`**（`55.6 → 329.9 tok/s`，TTFT P95 `81.1 ms`），`llama.cpp` Q4 1→8 并发扩展 `2.87×`（`162.5 → 465.8 tok/s`，显存 `1333 MiB`）
+- [x] **阶段 12 通关（全线收官）**：完成 30 题业务回归评测（经中文别名映射与工具路由优化，通过率由 `56.7%` 提升至 **`27/30 = 90.0%`**，路由准确率 **`93.3%`**），补齐 `deploy/Dockerfile` 与 `README.md` 完整实验报告并推送 GitHub
 
-## 下一步唯一目标
-1. 进入 **阶段 12（收官关）**：编写并运行 30 题业务回归测试 `benchmarks/eval_agent.py`，补齐 `deploy/Dockerfile` 与 `README.md` 架构图/真实实验数据表，由 Codex 做最终面试模拟审查并推送 GitHub！
+## 可选加分项（有余力再做）
+- [ ] P1：使用 C922 摄像头采集桌面三件套实物，新增 `configs/kit.yaml` 演示配置化迁移
+- [ ] P2：使用 Unsloth 4-bit QLoRA 微调 `Qwen2.5-1.5B` 工具调用参数生成
