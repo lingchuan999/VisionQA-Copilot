@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VisionQA Copilot — 工地安全巡检 AI 助手</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --red:#ef4444; --green:#22c55e; --amber:#f59e0b; --blue:#3b82f6; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:14px 24px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; background:#111827; }
+    header h1 { margin:0; font-size:18px; }
+    .pill { font-size:12px; padding:4px 10px; border-radius:999px; background:#1f2937; border:1px solid var(--border); color:var(--muted); }
+    .grid { display:grid; grid-template-columns: 1.35fr 1fr; gap:18px; padding:18px 24px; max-width:1440px; margin:0 auto; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px; }
+    .card h2 { margin:0 0 12px 0; font-size:15px; color:#e2e8f0; }
+    .upload-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    input[type="file"] { color:var(--muted); }
+    button { background:var(--blue); color:#fff; border:none; border-radius:8px; padding:9px 16px; cursor:pointer; font-weight:600; }
+    button:disabled { opacity:0.5; cursor:not-allowed; }
+    .badge { display:inline-block; padding:3px 10px; border-radius:6px; font-size:12px; font-weight:700; }
+    .ISSUE { background:rgba(239,68,68,.2); color:#fca5a5; border:1px solid var(--red); }
+    .NO_ISSUE_FOUND { background:rgba(34,197,94,.2); color:#86efac; border:1px solid var(--green); }
+    .REVIEW { background:rgba(245,158,11,.2); color:#fcd34d; border:1px solid var(--amber); }
+    .preview-img { width:100%; max-height:420px; object-fit:contain; border-radius:8px; background:#0b1220; border:1px solid var(--border); margin-top:12px; display:none; }
+    .stats-grid { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+    .stat-box { background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:10px; text-align:center; }
+    .stat-box .num { font-size:22px; font-weight:700; }
+    .stat-box .lbl { font-size:12px; color:var(--muted); margin-top:4px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--border); }
+    tr.clickable { cursor:pointer; }
+    tr.clickable:hover { background:#273449; }
+    .muted { color:var(--muted); font-size:13px; }
+    .chat-box { height:460px; overflow-y:auto; background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:12px; font-size:13px; line-height:1.6; }
+    .bubble { background:#1e293b; border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:10px; }
+    .chat-input { display:flex; gap:8px; }
+    .chat-input input { flex:1; background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:10px; color:var(--text); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>VisionQA Copilot · 工地安全巡检 AI 助手</h1>
+    <div id="healthPill" class="pill">连接后台中...</div>
+  </header>
+
+  <main class="grid">
+    <!-- 左栏：视觉巡检与统计（里程碑 1 已完整可用） -->
+    <section>
+      <div class="card">
+        <h2>1. 上传工地巡检照片（纯 CPU ONNX Runtime · 0MB 显存）</h2>
+        <div class="upload-row">
+          <input id="fileInput" type="file" accept="image/*" />
+          <button id="uploadBtn" onclick="uploadImage()">开始安全检测</button>
+          <span id="uploadHint" class="muted">可选择 datasets/construction-ppe/images/val/ 下任意照片测试</span>
+        </div>
+        <div id="resultMeta" style="margin-top:12px; display:none;">
+          <span id="statusBadge" class="badge"></span>
+          <span id="inferTime" class="muted" style="margin-left:10px;"></span>
+          <p id="reasonText" style="margin:8px 0 0 0; font-size:14px;"></p>
+        </div>
+        <img id="previewImg" class="preview-img" alt="检测结果预览" />
+      </div>
+
+      <div class="card">
+        <h2>2. 巡检统计看板（实时读取 SQLite）</h2>
+        <div class="stats-grid">
+          <div class="stat-box"><div id="stTotal" class="num">0</div><div class="lbl">总巡检次数</div></div>
+          <div class="stat-box"><div id="stIssue" class="num" style="color:var(--red);">0</div><div class="lbl">异常次数</div></div>
+          <div class="stat-box"><div id="stOk" class="num" style="color:var(--green);">0</div><div class="lbl">未见异常</div></div>
+          <div class="stat-box"><div id="stRate" class="num">0%</div><div class="lbl">异常率</div></div>
+        </div>
+        <div id="breakdownText" class="muted" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>3. 最近巡检记录（点击任意行回看标注图）</h2>
+        <table>
+          <thead><tr><th>ID</th><th>时间</th><th>状态</th><th>耗时</th><th>结论摘要</th></tr></thead>
+          <tbody id="historyBody"><tr><td colspan="5" class="muted">暂无记录，请先上传一张工地照片</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 右栏：本地大模型 + LangChain v1 + 中文 RAG 助手（阶段 7-10 接入） -->
+    <aside>
+      <div class="card">
+        <h2>工地安全 AI 助手（LangChain v1 + 中文 RAG）</h2>
+        <div id="chatBox" class="chat-box">
+          <div class="bubble">
+            <b>系统提示：</b>当前已达成 <b>里程碑 1</b>（左侧视觉 ONNX 检测 + 三态规则 + SQLite 数据库统计已完整上线）。<br/><br/>
+            在接下来的 <b>阶段 7～10</b> 接通本地大模型与 LangChain v1 后，你可以直接在这里提问：
+            <ul>
+              <li>「今天哪种安全违规出现次数最多？」（自动调 SQL 工具查左表）</li>
+              <li>「工地未戴安全帽按规定应该怎么处置？」（自动查中文 SOP 知识库）</li>
+              <li>「帮我查一下 ID 为 1 的巡检记录详情」</li>
+            </ul>
+          </div>
+        </div>
+        <div class="chat-input">
+          <input id="chatInput" type="text" placeholder="阶段 10 接入后可在此与本地大模型流式对话..." />
+          <button onclick="sendChat()">发送</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    async function refreshHealth() {
+      const res = await fetch('/health');
+      const data = await res.json();
+      const pill = document.getElementById('healthPill');
+      pill.textContent = `视觉引擎: 正常 (${data.model_version}) · 大模型: ${data.llm_ready ? '在线' : '待接入(降级可用)'}`;
+    }
+
+    function renderInspection(insp) {
+      document.getElementById('resultMeta').style.display = 'block';
+      const badge = document.getElementById('statusBadge');
+      badge.className = 'badge ' + insp.status;
+      badge.textContent = insp.status;
+      document.getElementById('inferTime').textContent = `ID #${insp.id} · CPU 推理耗时 ${insp.inference_ms} ms`;
+      document.getElementById('reasonText').textContent = insp.reason;
+      const img = document.getElementById('previewImg');
+      img.src = insp.image_path + '?t=' + Date.now();
+      img.style.display = 'block';
+    }
+
+    async function uploadImage() {
+      const input = document.getElementById('fileInput');
+      if (!input.files.length) { alert('请先选择一张工地照片'); return; }
+      const btn = document.getElementById('uploadBtn');
+      btn.disabled = true; btn.textContent = '检测中...';
+      try {
+        const fd = new FormData();
+        fd.append('file', input.files[0]);
+        const res = await fetch('/api/inspections', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) { alert('检测失败: ' + (data.detail || res.status)); return; }
+        renderInspection(data.inspection);
+        await Promise.all([refreshStats(), refreshHistory()]);
+      } finally {
+        btn.disabled = false; btn.textContent = '开始安全检测';
+      }
+    }
+
+    async function refreshStats() {
+      const res = await fetch('/api/stats');
+      const s = await res.json();
+      document.getElementById('stTotal').textContent = s.total_inspections;
+      document.getElementById('stIssue').textContent = s.status_counts.ISSUE || 0;
+      document.getElementById('stOk').textContent = s.status_counts.NO_ISSUE_FOUND || 0;
+      document.getElementById('stRate').textContent = Math.round((s.issue_rate || 0) * 100) + '%';
+      const bd = (s.issue_breakdown || []).map(x => `${x.label_zh}: ${x.affected_inspections}次(${x.total_instances}处)`).join(' · ');
+      document.getElementById('breakdownText').textContent = bd ? '高频违规排行：' + bd : '暂无违规明细';
+    }
+
+    async function refreshHistory() {
+      const res = await fetch('/api/inspections?limit=10');
+      const data = await res.json();
+      const tbody = document.getElementById('historyBody');
+      if (!data.items.length) return;
+      tbody.innerHTML = data.items.map(it => `
+        <tr class="clickable" onclick="loadOne(${it.id})">
+          <td>#${it.id}</td>
+          <td>${it.created_at.replace('T', ' ')}</td>
+          <td><span class="badge ${it.status}">${it.status}</span></td>
+          <td>${it.inference_ms}ms</td>
+          <td>${it.reason}</td>
+        </tr>`).join('');
+    }
+
+    async function loadOne(id) {
+      const res = await fetch('/api/inspections/' + id);
+      if (res.ok) renderInspection(await res.json());
+    }
+
+    async function sendChat() {
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text) return;
+      const box = document.getElementById('chatBox');
+      box.innerHTML += `<div class="bubble"><b>你：</b>${text}</div>`;
+      input.value = '';
+      const res = await fetch('/api/chat', { method: 'POST' });
+      const data = await res.json();
+      box.innerHTML += `<div class="bubble"><b>助手：</b>${data.reply}</div>`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    refreshHealth(); refreshStats(); refreshHistory();
+  </script>
+</body>
+</html>

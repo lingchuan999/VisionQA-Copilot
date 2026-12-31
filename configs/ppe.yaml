@@ -1,0 +1,35 @@
+profile_id: ppe_v1
+config_version: "1.0.0"
+display_name: "工地安全防护用品巡检 (Construction-PPE)"
+
+model:
+  onnx_path: "models/vision/ppe_yolo11n_640.onnx"
+  meta_path: "models/vision/ppe_yolo11n_640.meta.json"
+  conf_thres: 0.25
+  iou_thres: 0.45
+
+rules:
+  # 达到 issue_conf_thres 判定为明确违规 (ISSUE)
+  issue_conf_thres: 0.45
+  # 介于 [review_conf_thres, issue_conf_thres) 判定为疑似违规转人工复核 (REVIEW)
+  review_conf_thres: 0.25
+  violation_classes:
+    - no_helmet
+    - no_vest
+    - no_goggle
+    - no_gloves
+    - no_boots
+
+zh_labels:
+  helmet: "已戴安全帽"
+  gloves: "已戴手套"
+  vest: "已穿反光衣"
+  boots: "已穿安全靴"
+  goggles: "已戴护目镜"
+  Person: "工人"
+  no_helmet: "未戴安全帽"
+  no_goggle: "未戴护目镜"
+  no_gloves: "未戴手套"
+  no_boots: "未穿安全靴"
+  forklift: "叉车"
+  no_vest: "未穿反光衣"
