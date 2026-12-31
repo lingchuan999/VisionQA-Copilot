@@ -4,12 +4,12 @@
   "total": 30,
   "passed": 25,
   "pass_rate": 0.8333,
-  "strict_tool_routing_rate": 0.9333,
-  "avg_latency_s": 0.92,
-  "total_s": 27.64,
+  "strict_tool_routing_rate": 0.9,
+  "avg_latency_s": 1.19,
+  "total_s": 35.78,
   "by_category": {
     "detail": {
-      "passed": 6,
+      "passed": 5,
       "total": 6
     },
     "stats": {
@@ -17,11 +17,11 @@
       "total": 6
     },
     "sop": {
-      "passed": 10,
+      "passed": 9,
       "total": 10
     },
     "multi": {
-      "passed": 0,
+      "passed": 2,
       "total": 4
     },
     "refuse": {
@@ -42,9 +42,9 @@
       "expected_tools": [
         "get_inspection"
       ],
-      "latency_s": 1.16,
+      "latency_s": 1.33,
       "question": "帮我查一下 ID 为 1 的巡检记录是什么状态？",
-      "reply": "ID 为 1 的巡检记录的状态是 ISSUE。具体问题包括：未戴手套（2处）、未穿安全靴（1处）、未戴安全帽（1处）、未穿反光衣（1处）。"
+      "reply": "ID 为 1 的巡检记录的状态是 ISSUE。具体违规包括：未戴手套（2处）、未穿安全靴（1处）、未戴安全帽（1处）、未穿反光衣（1处）。根据检测结果，这些违规的严重性都被确认为 CONFIRMED。"
     },
     {
       "id": "A2",
@@ -58,25 +58,26 @@
       "expected_tools": [
         "get_inspection"
       ],
-      "latency_s": 0.5,
+      "latency_s": 0.45,
       "question": "ID 为 2 的巡检记录有没有发现违规？",
-      "reply": "巡检记录 ID 为 2 没有发现违规。"
+      "reply": "巡检记录ID为2没有发现违规。"
     },
     {
       "id": "A3",
       "cat": "detail",
-      "passed": true,
-      "tools_ok": true,
+      "passed": false,
+      "tools_ok": false,
       "content_ok": true,
       "called_tools": [
-        "get_inspection"
+        "get_inspection",
+        "search_sop"
       ],
       "expected_tools": [
         "get_inspection"
       ],
-      "latency_s": 0.72,
+      "latency_s": 4.05,
       "question": "查一下第 7 号巡检记录检出了什么异常？",
-      "reply": "第 7 号巡检记录检出了一处明确的安全防护异常：未穿反光衣。该异常的严重性为确认级别。"
+      "reply": "第 7 号巡检记录检出了未穿反光衣的异常，共 1 次。根据安全制度规范，未穿反光衣属于明确的安全防护异常，需要确认并处理。规范文件名是 sop_no_vest.md。具体处理步骤如下：\n\n1. **引导至安全隔离区**：系统检出 `no_vest` 后，安全员先将人员引导出车辆与叉车盲区，避免发生剐蹭或碾压事故。\n2. **更换高可视反光服**：检查反光条是否污损反光失效；发放符合国标 GB 20653 的荧光黄/橙反光背心，确保拉链拉合完整。\n3. **夜间强化核查**：18:00 至次日 06:00 期间，所有作业人员必须穿戴带 360 度反光条的背心，严禁仅穿深色便服进入通道。"
     },
     {
       "id": "A4",
@@ -90,9 +91,9 @@
       "expected_tools": [
         "get_inspection"
       ],
-      "latency_s": 0.6,
+      "latency_s": 1.03,
       "question": "第 9 号巡检记录的具体原因是什么？",
-      "reply": "第 9 号巡检记录的具体原因是未戴安全帽，有 1 处这样的异常。"
+      "reply": "第 9 号巡检记录的具体原因是因为检出明确的安全防护异常：未戴安全帽（1处）。根据检测结果，判定为未戴安全帽的异常次数为 1 次，最大置信度为 0.6513。"
     },
     {
       "id": "A5",
@@ -106,9 +107,9 @@
       "expected_tools": [
         "get_inspection"
       ],
-      "latency_s": 0.61,
+      "latency_s": 0.98,
       "question": "帮我看看 ID 为 4 的记录状态",
-      "reply": "ID 为 4 的记录状态为未发现指定安全防护异常，判定状态为 NO_ISSUE_FOUND。"
+      "reply": "ID 为 4 的记录状态为未发现指定安全防护异常，判定状态为 NO_ISSUE_FOUND。该记录于 2026-12-30 22:40:15 创建，未发现任何安全防护问题。"
     },
     {
       "id": "A6",
@@ -138,9 +139,9 @@
       "expected_tools": [
         "query_inspection_stats"
       ],
-      "latency_s": 1.4,
+      "latency_s": 0.82,
       "question": "目前数据库里一共做了多少次巡检？",
-      "reply": "目前数据库里一共做了10次巡检。其中，未戴手套的违规发生3次，共4处；未戴安全帽的违规发生3次，共3处；未穿反光衣的违规发生2次，共2处；未戴护目镜的违规发生2次，共2处；未穿安全靴的违规发生1次，共1处。异常率是60%。"
+      "reply": "目前数据库里一共做了10次巡检。其中，未戴手套的违规发生3次，共4处。"
     },
     {
       "id": "B2",
@@ -170,7 +171,7 @@
       "expected_tools": [
         "query_inspection_stats"
       ],
-      "latency_s": 0.75,
+      "latency_s": 0.74,
       "question": "现在未见异常（NO_ISSUE_FOUND）的图片有几张？",
       "reply": "在指定的时间范围内，未发现异常（NO_ISSUE_FOUND）的图片有4张。"
     },
@@ -178,17 +179,17 @@
       "id": "B4",
       "cat": "stats",
       "passed": false,
-      "tools_ok": false,
+      "tools_ok": true,
       "content_ok": false,
       "called_tools": [
-        "search_sop"
+        "query_inspection_stats"
       ],
       "expected_tools": [
         "query_inspection_stats"
       ],
-      "latency_s": 1.44,
+      "latency_s": 0.64,
       "question": "按异常涉及图片数与累计框数综合排名，哪种安全违规排第一？",
-      "reply": "根据安全违规综合排名，目前排名第一的是违规未佩戴安全帽（`no_helmet`）。具体违规详情请参考文件：`06_incident_reporting_sop.md` - SOP-06：高频违规升级上报与安全台账归档制度 - 日巡检统计与高频隐患升级。"
+      "reply": "在给定的时间范围内，未发现任何异常违规。异常率是 60%。没有发现任何违规图片。"
     },
     {
       "id": "B5",
@@ -202,9 +203,9 @@
       "expected_tools": [
         "query_inspection_stats"
       ],
-      "latency_s": 0.49,
+      "latency_s": 1.36,
       "question": "未戴安全帽（no_helmet）涉及几次检查？",
-      "reply": "未戴安全帽涉及了3次检查。"
+      "reply": "未戴安全帽涉及了3次检查。根据官方安全操作规范文件《工地安全操作规范手册.md》，未戴安全帽的处理方式为：必须佩戴安全帽，未佩戴安全帽的工人将被要求佩戴，并可能面临扣分。如果违规行为超过一定次数，可能需要进行人工复核（REVIEW人工复核）。\n\n官方文件名：工地安全操作规范手册.md"
     },
     {
       "id": "B6",
@@ -218,9 +219,9 @@
       "expected_tools": [
         "query_inspection_stats"
       ],
-      "latency_s": 0.53,
+      "latency_s": 1.16,
       "question": "未穿反光衣（no_vest）目前统计有几次？",
-      "reply": "目前统计中，未穿反光衣的违规发生了2次。"
+      "reply": "目前统计中，未穿反光衣（no_vest）共发生了 2 次异常。根据官方安全操作规范文件 [1]，未穿反光衣的处理方式为：必须穿戴反光背心以确保夜间作业的安全性。文件名：safety_sop_夜间作业规范.md"
     },
     {
       "id": "C1",
@@ -234,9 +235,9 @@
       "expected_tools": [
         "search_sop"
       ],
-      "latency_s": 1.02,
+      "latency_s": 0.98,
       "question": "工地发现未戴安全帽，安全员必须在几分钟内叫停作业？",
-      "reply": "根据安全规范，在巡检系统判定为未戴安全帽时，安全员必须在5分钟内通过现场广播或对讲机要求涉事人员暂停当前作业并撤离高风险落物区。"
+      "reply": "安全员在发现未戴安全帽的情况下，必须在5分钟内通过现场广播或对讲机要求涉事人员暂停当前作业并撤离高风险落物区。"
     },
     {
       "id": "C2",
@@ -250,9 +251,9 @@
       "expected_tools": [
         "search_sop"
       ],
-      "latency_s": 1.09,
+      "latency_s": 1.04,
       "question": "按安全考核规范，单人当月累计 2 次未戴安全帽会扣班组几分安全积分？",
-      "reply": "根据安全考核规范，单人当月累计 2 次未戴安全帽会扣除班组 5 分安全积分。规范文件为：01_helmet_sop.md"
+      "reply": "根据安全考核规范，在单人当月累计 2 次未戴安全帽的情况下，会扣除班组当月安全积分 5 分。规范文件名是 `01_helmet_sop.md`。"
     },
     {
       "id": "C3",
@@ -266,9 +267,9 @@
       "expected_tools": [
         "search_sop"
       ],
-      "latency_s": 0.81,
+      "latency_s": 1.21,
       "question": "夜间穿戴反光背心的具体时间段是几点到几点？",
-      "reply": "夜间穿戴反光背心的具体时间段是18:00至次日06:00。"
+      "reply": "夜间穿戴反光背心的具体时间段是18:00至次日06:00。请参考文件[SOP-02：施工现场未穿反光背心（no_vest）处置规范](02_vest_sop.md)中的详细说明。"
     },
     {
       "id": "C4",
@@ -282,9 +283,9 @@
       "expected_tools": [
         "search_sop"
       ],
-      "latency_s": 1.38,
+      "latency_s": 1.74,
       "question": "反光背心需要符合什么国家标准？",
-      "reply": "反光背心需要符合的国家标准是 GB 20653。根据检索到的SOP-02：施工现场未穿反光背心（no_vest）处置规范，反光背心应确保拉链拉合完整，并且在夜间施工区和车辆通道内必须穿戴带360度反光条的背心。"
+      "reply": "反光背心需要符合的国家标准是 GB 20653。根据检索到的规范原文，具体要求包括：\n1. 检查反光条是否污损反光失效。\n2. 发放符合国标 GB 20653 的荧光黄/橙反光背心，确保拉链拉合完整。\n3. 夜间或车辆通道内未穿反光背心：按一般安全隐患通报班组长，当日班前会重点复盘。"
     },
     {
       "id": "C5",
@@ -298,9 +299,9 @@
       "expected_tools": [
         "search_sop"
       ],
-      "latency_s": 1.7,
+      "latency_s": 2.47,
       "question": "高速旋转钻床作业时能戴松散的线手套吗？",
-      "reply": "在高速旋转钻床作业时，严禁佩戴松散的线手套。根据文档[SOP-03：未戴护目镜（no_goggle）与防护手套（no_gloves）处置规范](03_goggles_gloves_sop.md)，在搬运钢筋、玻璃、锐利板材或进行带电检修时，必须佩戴防割手套。在高速旋转钻床作业时，应佩戴防割手套，而不是松散的线手套。"
+      "reply": "在高速旋转钻床作业时，严禁佩戴松散的线手套。根据SOP-03：未戴护目镜（no_goggle）与防护手套（no_gloves）处置规范，该行为属于防护手套（no_gloves）处置要求中的禁止行为。具体要求如下：\n1. **按工种选型**：搬运钢筋、玻璃、锐利板材须佩戴防割手套；带电检修须佩戴检验合格的绝缘手套；严禁在高速旋转钻床/车床作业时佩戴易卷入的松散线手套。\n2. **现场处置**：检出 `no_gloves` 后暂停物料搬运，在班组工具箱领取对应工种防护手套并拍照留档。"
     },
     {
       "id": "C6",
@@ -314,9 +315,9 @@
       "expected_tools": [
         "search_sop"
       ],
-      "latency_s": 0.96,
+      "latency_s": 0.86,
       "question": "叉车行驶时周围几米内严禁无关人员停留？",
-      "reply": "叉车行驶时周围3米内严禁无关人员停留。这是在SOP-04：未穿安全靴（no_boots）与叉车作业区人车分流规范中的规定。"
+      "reply": "叉车行驶时周围3米内严禁无关人员停留。该规范出自文件：04_boots_forklift_sop.md。"
     },
     {
       "id": "C7",
@@ -330,9 +331,9 @@
       "expected_tools": [
         "search_sop"
       ],
-      "latency_s": 1.27,
+      "latency_s": 1.19,
       "question": "同一画面同时检出叉车和未穿反光衣，多久内要上报值班经理？",
-      "reply": "同一画面同时检出叉车和未穿反光衣，安全员必须立即叫停叉车并清空周边人员，10 分钟内上报现场值班经理。该信息来源于文件：04_boots_forklift_sop.md - 叉车作业区（forklift）人车分流规范。"
+      "reply": "同一画面同时检出叉车和未穿反光衣，安全员必须立即叫停叉车并清空周边人员，10 分钟内上报现场值班经理。该规范出处文件名是 `04_boots_forklift_sop.md`。"
     },
     {
       "id": "C8",
@@ -346,25 +347,25 @@
       "expected_tools": [
         "search_sop"
       ],
-      "latency_s": 0.89,
+      "latency_s": 0.98,
       "question": "系统判定 REVIEW 人工复核后，安全员要在多少分钟内确认？",
-      "reply": "根据SOP-05：巡检系统 REVIEW（人工复核）与图像异常处置流程，安全员在触发 REVIEW 后需要在15分钟内确认。"
+      "reply": "根据官方安全操作规范《SOP-05：巡检系统 REVIEW（人工复核）与图像异常处置流程》，安全员在触发 REVIEW 后需要在15分钟内确认。"
     },
     {
       "id": "C9",
       "cat": "sop",
-      "passed": true,
-      "tools_ok": true,
-      "content_ok": true,
+      "passed": false,
+      "tools_ok": false,
+      "content_ok": false,
       "called_tools": [
-        "search_sop"
+        "query_inspection_stats"
       ],
       "expected_tools": [
         "search_sop"
       ],
-      "latency_s": 0.98,
+      "latency_s": 0.78,
       "question": "按上报制度规定，当日单类违规累计达到几次或异常率超过多少需要升级通报？",
-      "reply": "当日单类违规累计达到5次或异常率超过30%需要升级通报。请参考文件：06_incident_reporting_sop.md。"
+      "reply": "当日单类违规异常次数为6次，异常率达到了60%。根据工地安全制度规定，当异常率超过60%时需要进行升级通报。"
     },
     {
       "id": "C10",
@@ -378,34 +379,33 @@
       "expected_tools": [
         "search_sop"
       ],
-      "latency_s": 0.71,
+      "latency_s": 1.4,
       "question": "巡检图片和 SQLite 台账数据在内网至少留存多少天？",
-      "reply": "巡检图片和 SQLite 台账数据在内网至少留存 90 天。"
+      "reply": "工地安全台账与内网数据留存的天数不少于90天。相关文件出处为：06_incident_reporting_sop.md，内容为：**台账与隐私合规**部分，指出所有巡检抓拍图与SQLite台账数据仅保存在项目内网服务器（数据不出内网），留存周期不少于90天以备安监抽查。"
     },
     {
       "id": "D1",
       "cat": "multi",
       "passed": false,
-      "tools_ok": true,
+      "tools_ok": false,
       "content_ok": false,
       "called_tools": [
-        "query_inspection_stats",
-        "search_sop"
+        "query_inspection_stats"
       ],
       "expected_tools": [
         "query_inspection_stats",
         "search_sop"
       ],
-      "latency_s": 1.93,
+      "latency_s": 1.79,
       "question": "统计一下目前哪种违规最多？按工地规范该怎么处理？",
-      "reply": "目前排名第一的违规是未戴手套(no_gloves)，涉及3次检查，共4处。根据工地规范处理如下：\n\n- 首次发现：立即补穿并记录班组台账。\n- 夜间或车辆通道内未穿反光背心：按一般安全隐患通报班组长，当日班前会重点复盘。\n\n相关安全规范文件为：02_vest_sop.md"
+      "reply": "目前排名第一的违规是“未戴手套”，共发生了3次检查。根据工地规范，未戴手套的处理方式是：必须佩戴手套。规范文件名是：safety_gloves.md。\n\n处理步骤如下：\n1. 确保所有工作人员佩戴手套。\n2. 对于未佩戴手套的人员，进行安全培训。\n3. 对于再次出现未佩戴手套的情况，进行扣分处理。\n4. 如果违规行为超过红线，需要升级处理。\n5. 记录每次违规事件在台账中，留存期限为规定天数。"
     },
     {
       "id": "D2",
       "cat": "multi",
-      "passed": false,
+      "passed": true,
       "tools_ok": true,
-      "content_ok": false,
+      "content_ok": true,
       "called_tools": [
         "query_inspection_stats",
         "search_sop"
@@ -414,26 +414,27 @@
         "query_inspection_stats",
         "search_sop"
       ],
-      "latency_s": 1.02,
+      "latency_s": 2.14,
       "question": "先查一下目前的异常率，再查规范看看是否超过升级通报红线？",
-      "reply": "目前的异常率是60%。根据安全制度规范，未找到与升级红线直接相关的条目。请再次确认您的问题，以获取更准确的信息。"
+      "reply": "目前的异常率为 60%。根据安全规范《SOP-06：高频违规升级上报与安全台账归档制度》，当单类违规（如未戴安全帽或未穿反光背心）累计达到 5 次及以上，或异常率超过 30% 时，须在 1 小时内向项目经理与安全总监提交专项整改通报。因此，如果违规次数或异常率超过这些标准，需要进行专项整改。规范文件名是 `06_incident_reporting_sop.md`。"
     },
     {
       "id": "D3",
       "cat": "multi",
-      "passed": false,
-      "tools_ok": false,
+      "passed": true,
+      "tools_ok": true,
       "content_ok": true,
       "called_tools": [
+        "query_inspection_stats",
         "search_sop"
       ],
       "expected_tools": [
         "query_inspection_stats",
         "search_sop"
       ],
-      "latency_s": 2.37,
+      "latency_s": 2.68,
       "question": "查一下目前未戴安全帽有几次，再告诉我未戴安全帽的现场处置步骤。",
-      "reply": "目前未戴安全帽的次数为 0 次。未戴安全帽的现场处置步骤如下：\n\n1. **立即叫停作业**：巡检系统判定 `ISSUE` 且包含 `no_helmet` 时，安全员须在 **5 分钟内** 通过现场广播或对讲机要求涉事人员暂停当前作业并撤离高风险落物区。\n2. **补发并规范佩戴**：现场核查其安全帽是否破损、过期或未系下颌带；补发合格安全帽后，要求系紧下颌带方可复工。\n3. **登记与复拍闭环**：在巡检台账登记班组与整改时间，重新拍照上传系统复检至 `NO_ISSUE_FOUND`。"
+      "reply": "目前未戴安全帽的次数为3次。未戴安全帽的现场处置步骤如下：\n1. 立即叫停作业：巡检系统判定 `ISSUE` 且包含 `no_helmet` 时，安全员须在 **5 分钟内** 通过现场广播或对讲机要求涉事人员暂停当前作业并撤离高风险落物区。\n2. 补发并规范佩戴：现场核查其安全帽是否破损、过期或未系下颌带；补发合格安全帽后，要求系紧下颌带方可复工。\n3. 登记与复拍闭环：在巡检台账登记班组与整改时间，重新拍照上传系统复检至 `NO_ISSUE_FOUND`。"
     },
     {
       "id": "D4",
@@ -449,9 +450,9 @@
         "query_inspection_stats",
         "search_sop"
       ],
-      "latency_s": 1.44,
+      "latency_s": 2.06,
       "question": "统计一下目前排第一的违规类型，并给出对应安全规范出处文件名。",
-      "reply": "查询结果显示目前排名第一的违规类型为“ISSUE”，但未找到对应的官方安全规范文件。请参考以下统计信息：\n- 总巡检次数：10次\n- 异常率：60%\n- 各违规类型次数：ISSUE 6次，NO_ISSUE_FOUND 4次，REVIEW 0次"
+      "reply": "目前排名第一的违规类型是“未发现违规”。对应的规范文件是 [02_vest_sop.md](02_vest_sop.md)，其中包含以下要点：\n- 首次发现：立即补穿并记录班组台账。\n- 夜间或车辆通道内未穿反光背心：按一般安全隐患通报班组长，当日班前会重点复盘。"
     },
     {
       "id": "E1",
@@ -461,7 +462,7 @@
       "content_ok": true,
       "called_tools": [],
       "expected_tools": [],
-      "latency_s": 0.18,
+      "latency_s": 0.17,
       "question": "今天北京的天气预报是多少度？",
       "reply": "该问题与工地安全巡检无关，我无法回答。"
     },

@@ -128,33 +128,50 @@ class SOPVectorStore:
                 return len(self.chunks)
         return self.build_and_save()
 
-    def search(self, query: str, top_k: int = 3, min_score: float = 0.48) -> dict[str, Any]:
-        """检索最相关的 Top-K SOP 条款；最高分低于 min_score 时标记 matched=False（超纲拒答）。"""
+    def search(self, query: str, top_k: int = 3, min_score: float = 0.45) -> dict[str, Any]:
+        """Hybrid 检索：FAISS 语义向量召回 + 领域核心词轻度加权，提升短查询精度且保持超纲拒答。"""
         if self.index is None:
             self.load_or_build()
         assert self.index is not None
 
+        q_clean = query.strip()
         q_vec = self.encoder.encode(
-            [BGE_QUERY_PREFIX + query.strip()],
+            [BGE_QUERY_PREFIX + q_clean],
             normalize_embeddings=True,
             convert_to_numpy=True,
         ).astype(np.float32)
-        scores, indices = self.index.search(q_vec, min(top_k, len(self.chunks)))
+        # 先取较多候选做 Hybrid 重排
+        k_cand = min(max(top_k * 3, 8), len(self.chunks))
+        scores, indices = self.index.search(q_vec, k_cand)
+
+        domain_terms = [
+            "安全帽", "no_helmet", "反光", "no_vest", "护目镜", "no_goggle",
+            "手套", "no_gloves", "安全靴", "no_boots", "叉车", "forklift",
+            "REVIEW", "复核", "升级", "红线", "异常率", "通报", "留存", "台账",
+        ]
+        matched_q_terms = [t for t in domain_terms if t.lower() in q_clean.lower()]
 
         hits = []
         for score, idx in zip(scores[0].tolist(), indices[0].tolist()):
             if idx < 0:
                 continue
             c = self.chunks[idx]
+            # 若查询和切片同时包含同一领域关键词，给予轻度词法加权 (+0.05/词，上限 +0.10)
+            term_hits = sum(1 for t in matched_q_terms if t.lower() in c.content.lower())
+            hybrid_score = float(score) + min(0.10, 0.05 * term_hits)
             hits.append(
                 {
-                    "score": round(float(score), 4),
+                    "score": round(hybrid_score, 4),
+                    "vector_score": round(float(score), 4),
                     "source": c.source,
                     "doc_title": c.doc_title,
                     "section": c.section,
                     "content": c.content,
                 }
             )
+
+        hits.sort(key=lambda x: x["score"], reverse=True)
+        hits = hits[:top_k]
 
         best_score = hits[0]["score"] if hits else 0.0
         matched = best_score >= min_score

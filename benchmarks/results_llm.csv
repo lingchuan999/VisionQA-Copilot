@@ -1,5 +1,7 @@
-group,backend,model_format,concurrency,requests,success_rate,ttft_p50_ms,ttft_p95_ms,e2e_p50_ms,e2e_p95_ms,total_tokens,wall_s,throughput_tps,peak_vram_mib
-A1,llama.cpp,1.5B-GGUF-Q4_K_M,1,16,1.0,11.4,11.8,467.0,783.7,1216,7.48,162.5,1217
-A2,llama.cpp,1.5B-GGUF-Q4_K_M,8,16,1.0,75.1,136.7,1435.0,1670.6,1345,2.89,465.8,1333
-B1,vLLM,1.5B-FP16,1,16,1.0,39.4,42.5,2036.3,2305.4,1621,29.17,55.6,4045
-B2,vLLM,1.5B-FP16,8,16,1.0,59.1,81.1,2352.5,2476.6,1615,4.9,329.9,4071
+group,backend,model_format,concurrency,requests,max_tokens,success_rate,usage_source,ttft_p50_ms,ttft_p95_ms,e2e_p50_ms,e2e_p95_ms,total_tokens,wall_s,throughput_tps,vram_baseline_mib,peak_vram_mib
+A1,llama.cpp,1.5B-GGUF-Q4_K_M,1,16,128,1.0,server_usage,11.4,12.0,781.3,782.3,1407,8.63,163.1,1159,1159
+A2,llama.cpp,1.5B-GGUF-Q4_K_M,8,16,128,1.0,server_usage,42.2,101.9,859.5,1635.9,1233,2.32,532.2,1329,1333
+A3,llama.cpp,1.5B-GGUF-FP16,1,16,128,1.0,server_usage,22.9,23.9,1863.5,2231.5,1425,24.86,57.3,3169,3185
+A4,llama.cpp,1.5B-GGUF-FP16,8,16,128,1.0,server_usage,151.0,185.6,2309.0,5069.6,1329,7.82,169.8,3335,3357
+B1,vLLM,1.5B-FP16,1,16,128,1.0,server_usage,39.9,47.6,2037.0,2305.1,1621,29.17,55.6,4043,4045
+B2,vLLM,1.5B-FP16,8,16,128,1.0,server_usage,59.8,82.9,2079.8,2481.5,1560,4.78,326.4,4045,4071
