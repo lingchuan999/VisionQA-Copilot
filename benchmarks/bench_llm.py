@@ -1,12 +1,8 @@
 """
-阶段 11 双推理引擎（llama.cpp vs vLLM）单/多并发压测脚本：
-固定 16 条工地安全巡检 Prompt，分别在 1 并发 / 8 并发下采集：
-  - TTFT (首字延迟) P50 / P95 (ms)
-  - 端到端延迟 E2E P50 / P95 (ms)
-  - 总输出吞吐量 tokens/s (总生成 completion_tokens / 总墙钟耗时)
-  - RTX 4050 峰值显存占用 (MiB)
-  - 请求成功率
-结果自动追加保存到 benchmarks/results_llm.csv。
+阶段 11 双推理引擎（llama.cpp vs vLLM）单/多并发压测脚本（经 Codex CLI 终审加固）：
+- 强校验收到非空文本与 [DONE] 结束标志才计为成功
+- 显式记录 usage_source（server_usage vs chunk_fallback），记录预热前基线显存与峰值显存
+- 支持追加写入 benchmarks/results_llm.csv
 """
 
 from __future__ import annotations
@@ -90,6 +86,7 @@ async def send_one(
         first_tok_at: float | None = None
         completion_tokens = 0
         chunk_count = 0
+        saw_done = False
         try:
             async with client.stream("POST", f"{base_url}/chat/completions", json=payload) as resp:
                 resp.raise_for_status()
@@ -98,6 +95,7 @@ async def send_one(
                         continue
                     body = line[6:].strip()
                     if body == "[DONE]":
+                        saw_done = True
                         break
                     obj = json.loads(body)
                     usage = obj.get("usage")
@@ -111,20 +109,25 @@ async def send_one(
                                 first_tok_at = time.perf_counter()
                             chunk_count += 1
             t_end = time.perf_counter()
-            tokens = completion_tokens if completion_tokens > 0 else chunk_count
+            if not saw_done or chunk_count == 0:
+                return {"ok": False, "error": "incomplete_or_empty_stream", "ttft_ms": 0.0, "e2e_ms": 0.0, "tokens": 0, "has_usage": False}
+            has_usage = completion_tokens > 0
+            tokens = completion_tokens if has_usage else chunk_count
             return {
                 "ok": True,
                 "ttft_ms": ((first_tok_at or t_end) - t0) * 1000.0,
                 "e2e_ms": (t_end - t0) * 1000.0,
                 "tokens": tokens,
+                "has_usage": has_usage,
             }
         except Exception as exc:
-            return {"ok": False, "error": str(exc), "ttft_ms": 0.0, "e2e_ms": 0.0, "tokens": 0}
+            return {"ok": False, "error": str(exc), "ttft_ms": 0.0, "e2e_ms": 0.0, "tokens": 0, "has_usage": False}
 
 
 async def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
     base_url = args.base_url.rstrip("/")
-    peak_vram = [query_gpu_mem_mib()]
+    vram_baseline = query_gpu_mem_mib()
+    peak_vram = [vram_baseline]
     stop_evt = threading.Event()
 
     def sampler() -> None:
@@ -139,7 +142,6 @@ async def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
 
     try:
         async with httpx.AsyncClient(timeout=120.0) as client:
-            # 预热 2 次（不计入正式成绩）
             warm_sem = asyncio.Semaphore(1)
             for i in range(args.warmup):
                 await send_one(client, warm_sem, base_url, args.model, PROMPT_POOL[i], args.max_tokens)
@@ -160,6 +162,7 @@ async def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
     e2es = [r["e2e_ms"] for r in oks]
     total_tokens = sum(r["tokens"] for r in oks)
     throughput = total_tokens / max(wall_s, 1e-6)
+    usage_source = "server_usage" if oks and all(r["has_usage"] for r in oks) else "chunk_fallback"
 
     row = {
         "group": args.group,
@@ -167,7 +170,9 @@ async def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
         "model_format": args.model_format,
         "concurrency": args.concurrency,
         "requests": args.num_requests,
+        "max_tokens": args.max_tokens,
         "success_rate": round(len(oks) / len(results), 4),
+        "usage_source": usage_source,
         "ttft_p50_ms": round(percentile(ttfts, 50), 1),
         "ttft_p95_ms": round(percentile(ttfts, 95), 1),
         "e2e_p50_ms": round(percentile(e2es, 50), 1),
@@ -175,6 +180,7 @@ async def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
         "total_tokens": total_tokens,
         "wall_s": round(wall_s, 2),
         "throughput_tps": round(throughput, 1),
+        "vram_baseline_mib": vram_baseline,
         "peak_vram_mib": peak_vram[0],
     }
 
