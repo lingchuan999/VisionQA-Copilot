@@ -19,3 +19,8 @@ runs/
 .DS_Store
 .vscode/
 .idea/
+
+# Local AI collaboration & study notes (kept locally, excluded from public repo)
+AGENTS.md
+PROGRESS.md
+SPEC.md
