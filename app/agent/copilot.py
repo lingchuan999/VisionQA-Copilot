@@ -1,0 +1,217 @@
+"""
+阶段 9 / 阶段 10 核心 LangChain v1 Agent 模块：
+- 使用标准 LangChain v1 API: init_chat_model + @tool + create_agent + ToolCallLimitMiddleware
+- 支持 LangGraph SqliteSaver 多轮持久化会话记忆（重启服务不丢上下文）
+- 支持 SSE 流式输出 stream_ask() 与 LLM 健康检查 check_llm_health()
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import httpx
+from langchain.agents import create_agent
+from langchain.agents.middleware import ToolCallLimitMiddleware
+from langchain.chat_models import init_chat_model
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
+from langchain_core.tools import tool
+from langgraph.checkpoint.sqlite import SqliteSaver
+
+from app.db import InspectionDB
+from app.rag.sop_store import SOPVectorStore
+
+SYSTEM_PROMPT = """你是 VisionQA Copilot 工地安全巡检 AI 助手。请严格遵守以下规则：
+1. 只能基于工具返回的真实数据回答，严禁编造巡检数字、记录、文件名或安全规范条款。
+2. 工具分工：
+   - 查询单次巡检编号详情 -> 调用 get_inspection。
+   - 查询巡检总数、异常率、违规排名 -> 调用 query_inspection_stats。
+   - 查询任何工地处置流程、整改时间、扣分考核或复核要求 -> 必须调用 search_sop，绝不能凭常识编造。
+3. 复合问题必须多步调用：若用户同时问了“统计数据”和“按规范怎么处理”，在调用完 query_inspection_stats 后，必须继续调用 search_sop 查询排第一的违规类型的处置规范，拿到真实出处文件名后再作答。
+4. 若问题与工地安全巡检无关，或 search_sop 返回 matched=false，请礼貌说明无法回答。
+5. 回答简洁、准确、分点、用中文。"""
+
+
+def _extract_tool_trace(messages: list[Any]) -> list[dict[str, Any]]:
+    trace: list[dict[str, Any]] = []
+    for msg in messages:
+        if isinstance(msg, AIMessage) and getattr(msg, "tool_calls", None):
+            for tc in msg.tool_calls:
+                trace.append({"name": tc.get("name"), "args": tc.get("args")})
+    return trace
+
+
+class VisionQACopilot:
+    """封装 LangChain v1 create_agent、3 个业务工具、SqliteSaver 会话记忆与流式输出。"""
+
+    def __init__(
+        self,
+        *,
+        db: InspectionDB,
+        sop_store: SOPVectorStore,
+        llm_base_url: str = "http://127.0.0.1:8001/v1",
+        llm_model: str = "visionqa-llm",
+        checkpoint_db_path: str | Path | None = None,
+    ) -> None:
+        self.db = db
+        self.sop_store = sop_store
+        self.llm_base_url = llm_base_url.rstrip("/")
+        self.llm_model = llm_model
+        self.sop_store.load_or_build()
+
+        self._locks_guard = threading.Lock()
+        self._thread_locks: dict[str, threading.Lock] = {}
+        self._ckpt_conn: sqlite3.Connection | None = None
+        self.checkpointer = None
+        if checkpoint_db_path is not None:
+            ckpt_path = Path(checkpoint_db_path)
+            ckpt_path.parent.mkdir(parents=True, exist_ok=True)
+            self._ckpt_conn = sqlite3.connect(str(ckpt_path), check_same_thread=False)
+            self.checkpointer = SqliteSaver(self._ckpt_conn)
+
+        self.model = init_chat_model(
+            model=llm_model,
+            model_provider="openai",
+            base_url=self.llm_base_url,
+            api_key="local-no-key",
+            temperature=0.1,
+            max_tokens=512,
+            timeout=60,
+        )
+        self.tools = self._build_tools()
+        self.agent = create_agent(
+            model=self.model,
+            tools=self.tools,
+            system_prompt=SYSTEM_PROMPT,
+            middleware=[ToolCallLimitMiddleware(run_limit=3, exit_behavior="error")],
+            checkpointer=self.checkpointer,
+        )
+
+    def check_llm_health(self, timeout_s: float = 1.5) -> bool:
+        """快速探测本地 OpenAI 兼容推理服务是否在线（不消耗生成 token）。"""
+        try:
+            resp = httpx.get(f"{self.llm_base_url}/models", timeout=timeout_s)
+            return resp.status_code == 200
+        except Exception:
+            return False
+
+    def _build_tools(self) -> list[Any]:
+        db = self.db
+        sop = self.sop_store
+
+        @tool
+        def get_inspection(inspection_id: int) -> str:
+            """根据巡检记录编号 inspection_id（正整数）查询单次工地图片检测详情，包含判定状态、原因和检测框。"""
+            rec = db.get_inspection(int(inspection_id))
+            if rec is None:
+                return json.dumps({"found": False, "message": f"未找到编号为 {inspection_id} 的巡检记录"}, ensure_ascii=False)
+            compact = {
+                "found": True,
+                "id": rec["id"],
+                "created_at": rec["created_at"],
+                "status": rec["status"],
+                "reason": rec["reason"],
+                "issues": rec["issues"],
+                "inference_ms": rec["inference_ms"],
+                "detection_count": len(rec["detections"]),
+            }
+            return json.dumps(compact, ensure_ascii=False)
+
+        @tool
+        def query_inspection_stats(
+            start_date: str | None = None,
+            end_date: str | None = None,
+            issue_type: str | None = None,
+        ) -> str:
+            """用 SQLite 精确统计工地巡检总数、异常率及按违规类型排名的异常分布。日期格式 YYYY-MM-DD，可留空查全部。"""
+            stats = db.query_stats(start_date=start_date, end_date=end_date, issue_type=issue_type)
+            top = stats["issue_breakdown"][0] if stats["issue_breakdown"] else None
+            if top:
+                stats["top_issue_summary"] = (
+                    f"排名第一的违规是 {top['label_zh']}({top['type']})，"
+                    f"涉及 {top['affected_inspections']} 次检查，共 {top['total_instances']} 处。"
+                )
+                stats["next_step_reminder"] = (
+                    f"如果用户还询问了处置规范或怎么处理，你尚未检索 SOP，请立刻调用 search_sop(query='{top['label_zh']} 处置规范')。"
+                )
+            return json.dumps(stats, ensure_ascii=False)
+
+        @tool
+        def search_sop(query: str) -> str:
+            """在中文工地安全 SOP 知识库中检索处置规范、扣分规则、叉车安全或 REVIEW 复核流程，返回原文与出处。"""
+            res = sop.search(query, top_k=3, min_score=0.48)
+            return json.dumps(res, ensure_ascii=False)
+
+        return [get_inspection, query_inspection_stats, search_sop]
+
+    def _run_config(self, thread_id: str) -> dict[str, Any]:
+        cfg: dict[str, Any] = {"recursion_limit": 10}
+        if self.checkpointer is not None:
+            cfg["configurable"] = {"thread_id": thread_id}
+        return cfg
+
+    def _get_thread_lock(self, thread_id: str) -> threading.Lock:
+        """按 thread_id 细粒度加锁，只串行化同一会话，避免阻塞其他并发用户。"""
+        with self._locks_guard:
+            lock = self._thread_locks.get(thread_id)
+            if lock is None:
+                lock = threading.Lock()
+                self._thread_locks[thread_id] = lock
+            return lock
+
+    def ask(self, question: str, thread_id: str = "default") -> dict[str, Any]:
+        """同步执行一轮 Agent 问答，返回最终回复与本轮触发的工具调用轨迹。"""
+        with self._get_thread_lock(thread_id):
+            result = self.agent.invoke(
+                {"messages": [HumanMessage(content=question)]},
+                config=self._run_config(thread_id),
+            )
+        messages = result.get("messages", [])
+        last_human_idx = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=0)
+        turn_msgs = messages[last_human_idx:]
+        reply = ""
+        for m in reversed(turn_msgs):
+            if isinstance(m, AIMessage) and m.content:
+                reply = m.content if isinstance(m.content, str) else str(m.content)
+                break
+        return {
+            "thread_id": thread_id,
+            "reply": reply,
+            "tool_calls": _extract_tool_trace(turn_msgs),
+        }
+
+    def stream_ask(self, question: str, thread_id: str = "default") -> Iterator[dict[str, Any]]:
+        """流式执行一轮 Agent 问答，按顺序产出 tool / token / done / error 事件供 SSE 推送。"""
+        announced_tools: set[str] = set()
+        try:
+            with self._get_thread_lock(thread_id):
+                for chunk, _meta in self.agent.stream(
+                    {"messages": [HumanMessage(content=question)]},
+                    config=self._run_config(thread_id),
+                    stream_mode="messages",
+                ):
+                    if isinstance(chunk, AIMessageChunk):
+                        for tc in getattr(chunk, "tool_call_chunks", None) or []:
+                            tname = tc.get("name")
+                            if tname and tname not in announced_tools:
+                                announced_tools.add(tname)
+                                yield {"type": "tool", "name": tname}
+                        if chunk.content:
+                            text = chunk.content if isinstance(chunk.content, str) else str(chunk.content)
+                            if text:
+                                yield {"type": "token", "content": text}
+            yield {"type": "done", "thread_id": thread_id}
+        except Exception as exc:
+            yield {
+                "type": "error",
+                "message": f"大模型助手暂时不可用（{type(exc).__name__}），左侧视觉检测与统计不受影响。",
+            }
+
+    def close(self) -> None:
+        if self._ckpt_conn is not None:
+            self._ckpt_conn.close()
+            self._ckpt_conn = None

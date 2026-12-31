@@ -11,19 +11,23 @@
     header { padding:14px 24px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; background:#111827; }
     header h1 { margin:0; font-size:18px; }
     .pill { font-size:12px; padding:4px 10px; border-radius:999px; background:#1f2937; border:1px solid var(--border); color:var(--muted); }
-    .grid { display:grid; grid-template-columns: 1.35fr 1fr; gap:18px; padding:18px 24px; max-width:1440px; margin:0 auto; }
+    .pill.ok { border-color:var(--green); color:#86efac; }
+    .pill.degraded { border-color:var(--amber); color:#fcd34d; }
+    .grid { display:grid; grid-template-columns: 1.3fr 1fr; gap:18px; padding:18px 24px; max-width:1440px; margin:0 auto; }
     @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
     .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px; }
-    .card h2 { margin:0 0 12px 0; font-size:15px; color:#e2e8f0; }
+    .card h2 { margin:0 0 12px 0; font-size:15px; color:#e2e8f0; display:flex; justify-content:space-between; align-items:center; }
     .upload-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
     input[type="file"] { color:var(--muted); }
-    button { background:var(--blue); color:#fff; border:none; border-radius:8px; padding:9px 16px; cursor:pointer; font-weight:600; }
+    button { background:var(--blue); color:#fff; border:none; border-radius:8px; padding:8px 14px; cursor:pointer; font-weight:600; font-size:13px; }
+    button.secondary { background:#334155; color:#e2e8f0; padding:5px 10px; font-size:12px; font-weight:500; }
     button:disabled { opacity:0.5; cursor:not-allowed; }
     .badge { display:inline-block; padding:3px 10px; border-radius:6px; font-size:12px; font-weight:700; }
     .ISSUE { background:rgba(239,68,68,.2); color:#fca5a5; border:1px solid var(--red); }
     .NO_ISSUE_FOUND { background:rgba(34,197,94,.2); color:#86efac; border:1px solid var(--green); }
     .REVIEW { background:rgba(245,158,11,.2); color:#fcd34d; border:1px solid var(--amber); }
-    .preview-img { width:100%; max-height:420px; object-fit:contain; border-radius:8px; background:#0b1220; border:1px solid var(--border); margin-top:12px; display:none; }
+    .tool-tag { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(59,130,246,.2); border:1px solid var(--blue); color:#93c5fd; margin:0 6px 6px 0; }
+    .preview-img { width:100%; max-height:400px; object-fit:contain; border-radius:8px; background:#0b1220; border:1px solid var(--border); margin-top:12px; display:none; }
     .stats-grid { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
     .stat-box { background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:10px; text-align:center; }
     .stat-box .num { font-size:22px; font-weight:700; }
@@ -32,9 +36,11 @@
     th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--border); }
     tr.clickable { cursor:pointer; }
     tr.clickable:hover { background:#273449; }
-    .muted { color:var(--muted); font-size:13px; }
-    .chat-box { height:460px; overflow-y:auto; background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:12px; font-size:13px; line-height:1.6; }
-    .bubble { background:#1e293b; border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:10px; }
+    .muted { color:var(--muted); font-size:12px; }
+    .quick-row { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+    .chat-box { height:460px; overflow-y:auto; background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:12px; font-size:13px; line-height:1.65; }
+    .bubble { background:#1e293b; border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:10px; white-space:pre-wrap; word-break:break-word; }
+    .bubble.user { background:#172554; border-color:#1d4ed8; }
     .chat-input { display:flex; gap:8px; }
     .chat-input input { flex:1; background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:10px; color:var(--text); }
   </style>
@@ -46,14 +52,14 @@
   </header>
 
   <main class="grid">
-    <!-- 左栏：视觉巡检与统计（里程碑 1 已完整可用） -->
+    <!-- 左栏：视觉巡检与统计 -->
     <section>
       <div class="card">
         <h2>1. 上传工地巡检照片（纯 CPU ONNX Runtime · 0MB 显存）</h2>
         <div class="upload-row">
           <input id="fileInput" type="file" accept="image/*" />
           <button id="uploadBtn" onclick="uploadImage()">开始安全检测</button>
-          <span id="uploadHint" class="muted">可选择 datasets/construction-ppe/images/val/ 下任意照片测试</span>
+          <span class="muted">可选 datasets/construction-ppe/images/val/ 下任意照片</span>
         </div>
         <div id="resultMeta" style="margin-top:12px; display:none;">
           <span id="statusBadge" class="badge"></span>
@@ -83,35 +89,53 @@
       </div>
     </section>
 
-    <!-- 右栏：本地大模型 + LangChain v1 + 中文 RAG 助手（阶段 7-10 接入） -->
+    <!-- 右栏：LangChain v1 + 中文 RAG 流式打字机助手 -->
     <aside>
       <div class="card">
-        <h2>工地安全 AI 助手（LangChain v1 + 中文 RAG）</h2>
+        <h2>
+          <span>工地安全 AI 助手（LangChain v1 + 中文 RAG）</span>
+          <button class="secondary" onclick="resetThread()">新建会话</button>
+        </h2>
+        <div class="quick-row">
+          <button class="secondary" onclick="quickAsk('统计一下目前哪种安全违规出现次数最多？按工地规范应该怎么处理？')">🔥 统计+查规范(双工具)</button>
+          <button class="secondary" onclick="quickAsk('帮我查一下 ID 为 1 的巡检记录详情')">🔍 查 ID=1 详情</button>
+          <button class="secondary" onclick="quickAsk('叉车周围几米内不能站人？')">📋 查叉车 SOP</button>
+          <button class="secondary" onclick="quickAsk('今天北京天气怎么样？')">🚫 超纲拒答测试</button>
+        </div>
         <div id="chatBox" class="chat-box">
-          <div class="bubble">
-            <b>系统提示：</b>当前已达成 <b>里程碑 1</b>（左侧视觉 ONNX 检测 + 三态规则 + SQLite 数据库统计已完整上线）。<br/><br/>
-            在接下来的 <b>阶段 7～10</b> 接通本地大模型与 LangChain v1 后，你可以直接在这里提问：
-            <ul>
-              <li>「今天哪种安全违规出现次数最多？」（自动调 SQL 工具查左表）</li>
-              <li>「工地未戴安全帽按规定应该怎么处置？」（自动查中文 SOP 知识库）</li>
-              <li>「帮我查一下 ID 为 1 的巡检记录详情」</li>
-            </ul>
-          </div>
+          <div class="bubble"><b>系统就绪：</b>支持流式打字机输出、多轮会话持久化记忆（<code>SqliteSaver</code>）与大模型离线降级。点击上方快捷按钮或直接提问！</div>
         </div>
         <div class="chat-input">
-          <input id="chatInput" type="text" placeholder="阶段 10 接入后可在此与本地大模型流式对话..." />
-          <button onclick="sendChat()">发送</button>
+          <input id="chatInput" type="text" placeholder="输入问题，例如：今天哪种违规最多？按规范怎么处理？" onkeydown="if(event.key==='Enter') sendChat()" />
+          <button id="sendBtn" onclick="sendChat()">发送</button>
         </div>
+        <div id="threadHint" class="muted" style="margin-top:6px;"></div>
       </div>
     </aside>
   </main>
 
   <script>
+    let threadId = localStorage.getItem('visionqa_thread_id') || ('web-' + Math.random().toString(36).slice(2, 10));
+    localStorage.setItem('visionqa_thread_id', threadId);
+    document.getElementById('threadHint').textContent = '当前会话 thread_id: ' + threadId;
+
+    function resetThread() {
+      threadId = 'web-' + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem('visionqa_thread_id', threadId);
+      document.getElementById('threadHint').textContent = '当前会话 thread_id: ' + threadId;
+      document.getElementById('chatBox').innerHTML = '<div class="bubble"><b>已开启新会话：</b>你可以继续提问巡检数据或安全规范。</div>';
+    }
+
     async function refreshHealth() {
-      const res = await fetch('/health');
-      const data = await res.json();
-      const pill = document.getElementById('healthPill');
-      pill.textContent = `视觉引擎: 正常 (${data.model_version}) · 大模型: ${data.llm_ready ? '在线' : '待接入(降级可用)'}`;
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        const pill = document.getElementById('healthPill');
+        pill.className = 'pill ' + data.status;
+        pill.textContent = `视觉引擎: 正常 (${data.model_version}) · 大模型: ${data.llm_ready ? '在线 (' + data.llm_model + ')' : '离线(已降级，左栏可用)'}`;
+      } catch (e) {
+        document.getElementById('healthPill').textContent = '后台未连接';
+      }
     }
 
     function renderInspection(insp) {
@@ -175,17 +199,89 @@
       if (res.ok) renderInspection(await res.json());
     }
 
+    function quickAsk(text) {
+      document.getElementById('chatInput').value = text;
+      sendChat();
+    }
+
     async function sendChat() {
       const input = document.getElementById('chatInput');
+      const sendBtn = document.getElementById('sendBtn');
       const text = input.value.trim();
       if (!text) return;
+
       const box = document.getElementById('chatBox');
-      box.innerHTML += `<div class="bubble"><b>你：</b>${text}</div>`;
-      input.value = '';
-      const res = await fetch('/api/chat', { method: 'POST' });
-      const data = await res.json();
-      box.innerHTML += `<div class="bubble"><b>助手：</b>${data.reply}</div>`;
+      const userDiv = document.createElement('div');
+      userDiv.className = 'bubble user';
+      userDiv.textContent = '你：' + text;
+      box.appendChild(userDiv);
+
+      const botDiv = document.createElement('div');
+      botDiv.className = 'bubble';
+      const toolRow = document.createElement('div');
+      const textSpan = document.createElement('span');
+      textSpan.textContent = '思考中...';
+      botDiv.appendChild(toolRow);
+      botDiv.appendChild(textSpan);
+      box.appendChild(botDiv);
       box.scrollTop = box.scrollHeight;
+
+      input.value = '';
+      sendBtn.disabled = true;
+
+      try {
+        const res = await fetch('/api/chat/stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text, thread_id: threadId }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: '服务异常' }));
+          textSpan.textContent = '⚠️ ' + (err.detail || ('HTTP ' + res.status));
+          return;
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+        let started = false;
+        let receivedDone = false;
+        let receivedError = false;
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n\n');
+          buffer = lines.pop() || '';
+          for (const block of lines) {
+            if (!block.startsWith('data: ')) continue;
+            const ev = JSON.parse(block.slice(6));
+            if (ev.type === 'tool') {
+              const tag = document.createElement('span');
+              tag.className = 'tool-tag';
+              tag.textContent = '🔧 调用工具: ' + ev.name;
+              toolRow.appendChild(tag);
+            } else if (ev.type === 'token') {
+              if (!started) { textSpan.textContent = ''; started = true; }
+              textSpan.textContent += ev.content;
+            } else if (ev.type === 'done') {
+              receivedDone = true;
+            } else if (ev.type === 'error') {
+              receivedError = true;
+              textSpan.textContent = '⚠️ ' + ev.message;
+            }
+            box.scrollTop = box.scrollHeight;
+          }
+        }
+        if (!receivedDone && !receivedError) {
+          textSpan.textContent = (started ? textSpan.textContent + '\n\n' : '') + '⚠️ 回答意外中断，请重试。';
+        }
+      } catch (e) {
+        textSpan.textContent = '⚠️ 网络请求失败，请检查后端服务状态。';
+      } finally {
+        sendBtn.disabled = false;
+        refreshHealth();
+      }
     }
 
     refreshHealth(); refreshStats(); refreshHistory();

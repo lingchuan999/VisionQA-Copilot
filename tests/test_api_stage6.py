@@ -21,7 +21,9 @@ class TestStage6FastAPI(unittest.TestCase):
         settings = AppSettings(
             profile_config=Path("configs/ppe.yaml"),
             db_path=Path(self.tmp.name) / "test_api.db",
+            checkpoint_db_path=Path(self.tmp.name) / "test_ckpt.db",
             upload_dir=Path(self.tmp.name) / "uploads",
+            llm_base_url="http://127.0.0.1:19999/v1",
         )
         self.client = TestClient(create_app(settings))
 

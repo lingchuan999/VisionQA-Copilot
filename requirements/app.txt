@@ -1,5 +1,7 @@
-# VisionQA Copilot 应用服务环境依赖 (.venv-app，纯 CPU 视觉推理，不装 CUDA PyTorch)
-# 安装命令: uv pip install --python .venv-app/bin/python -r requirements/app.txt
+# VisionQA Copilot 应用服务环境依赖 (.venv-app，纯 CPU 运行，不装 CUDA PyTorch)
+# 安装命令:
+#   uv pip install --python .venv-app/bin/python torch --index-url https://download.pytorch.org/whl/cpu
+#   uv pip install --python .venv-app/bin/python -r requirements/app.txt
 onnxruntime>=1.19.0
 opencv-python-headless>=4.10.0
 numpy>=1.26.0
@@ -8,3 +10,9 @@ fastapi>=0.115.0
 uvicorn>=0.32.0
 python-multipart>=0.0.12
 httpx>=0.27.0
+faiss-cpu>=1.9.0
+sentence-transformers>=3.0.0
+langchain>=1.0.0
+langgraph>=1.0.0
+langchain-openai>=1.0.0
+langgraph-checkpoint-sqlite>=2.0.0
