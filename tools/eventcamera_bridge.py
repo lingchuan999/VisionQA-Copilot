@@ -18,6 +18,7 @@ import argparse
 from datetime import datetime
 import hashlib
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -79,11 +80,11 @@ class EventCameraBridge:
         client = httpx.Client(timeout=15.0) if own_client else self._external_client
         try:
             for img_path in images:
-                req_id = compute_request_id(img_path)
-                if req_id in self.sent_ids:
-                    summary["skipped_local"] += 1
-                    continue
                 try:
+                    req_id = compute_request_id(img_path)
+                    if req_id in self.sent_ids:
+                        summary["skipped_local"] += 1
+                        continue
                     captured_at = datetime.fromtimestamp(img_path.stat().st_mtime).isoformat(timespec="seconds")
                     with img_path.open("rb") as fh:
                         resp = client.post(
@@ -127,8 +128,8 @@ def main() -> None:
     args = parser.parse_args()
 
     watch_abs = Path(args.watch_dir).resolve()
-    if not watch_abs.exists() or not watch_abs.is_dir():
-        raise SystemExit(f"错误：监听目录不存在或不可访问: {watch_abs}")
+    if not watch_abs.exists() or not watch_abs.is_dir() or not os.access(watch_abs, os.R_OK):
+        raise SystemExit(f"错误：监听目录不存在或无读取权限: {watch_abs}")
 
     bridge = EventCameraBridge(watch_dir=watch_abs, server_url=args.server_url, state_path=args.state_path)
     if args.once:

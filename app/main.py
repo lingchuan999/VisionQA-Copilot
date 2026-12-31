@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -166,8 +167,15 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         if not raw_bytes or len(raw_bytes) > MAX_UPLOAD_BYTES:
             raise HTTPException(status_code=400, detail="图片为空或超过 10MB 大小限制")
 
+        norm_captured_at: str | None = None
+        if captured_at and captured_at.strip():
+            try:
+                norm_captured_at = datetime.fromisoformat(captured_at.strip()).isoformat(timespec="seconds")
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail="captured_at 必须为合法 ISO-8601 时间格式") from exc
+
         req_id = (request_id or "").strip() or uuid.uuid4().hex
-        return await run_in_threadpool(_process_image_sync, raw_bytes, req_id, captured_at)
+        return await run_in_threadpool(_process_image_sync, raw_bytes, req_id, norm_captured_at)
 
     @app.get("/api/inspections")
     def list_inspections(limit: int = Query(default=20, ge=1, le=100)) -> dict[str, Any]:

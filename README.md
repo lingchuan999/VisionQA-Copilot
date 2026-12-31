@@ -142,15 +142,15 @@ docker run --rm --network host \
 *(完全离线环境交付时，请提前将 HuggingFace 缓存的 `BAAI/bge-small-zh-v1.5` 挂载至容器内 `/root/.cache/huggingface`。)*
 
 ### 6. 与端侧 `EventCamera` 跨设备协同（可选轻量桥接）
-保持 `EventCamera`（Jetson 端侧 C++/TensorRT）与本项目两个仓库独立，通过 [tools/eventcamera_bridge.py](tools/eventcamera_bridge.py) 监听边缘端**单帧彩色抓拍目录**，异步推送至 `POST /api/inspections`（以图片 SHA-256 作 `request_id` 幂等防重、透传文件原始抓拍时间 `captured_at`、断网自动重试不阻塞摄像头主画面）：
+保持 `EventCamera`（Jetson 端侧 C++/TensorRT）与本项目两个仓库独立，通过 [tools/eventcamera_bridge.py](tools/eventcamera_bridge.py) 监听边缘端**单帧彩色抓拍目录**，异步推送至 `POST /api/inspections`（以图片 SHA-256 作 `request_id` 幂等防重、以文件修改时间 `mtime` 作为 `captured_at` 兜底、失败留待原文件下次扫描重试）：
 ```bash
-# 跨设备时建议通过 SSH 端口转发或 Tailscale 指向笔记本服务端地址
+# 跨设备时默认 Uvicorn 仅监听 127.0.0.1，建议通过 SSH 端口转发或 Tailscale 隧道转发至本机 8000 端口
 .venv-app/bin/python tools/eventcamera_bridge.py \
   --watch-dir /path/to/single_frame_captures \
-  --server-url http://<笔记本IP或转发地址>:8000 \
+  --server-url http://127.0.0.1:8000 \
   --interval 2.0
 ```
-*(真实联动前提边界：当前 `EventCamera` 实机部署脚本默认带 `--no-evidence` 且内部 `triggers/trig_*.jpg` 为 `448×320` 四宫格拼图，实机联动前须在端侧导出独立高清单帧彩色原图，切勿直接将四宫格拼图送入 PPE 模型。)*
+*(真实联动前提边界：当前 `EventCamera` 实机部署默认带 `--no-evidence` 且内部 `triggers/trig_*.jpg` 为 `448×320` 四宫格拼图；实机联动前须在端侧额外导出独立高清单帧彩色原图并保留至上传成功，切勿直接将四宫格拼图送入 PPE 模型。)*
 
 ---
 

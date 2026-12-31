@@ -188,15 +188,43 @@
       const res = await fetch('/api/inspections?limit=10');
       const data = await res.json();
       const tbody = document.getElementById('historyBody');
-      if (!data.items.length) return;
-      tbody.innerHTML = data.items.map(it => `
-        <tr class="clickable" onclick="loadOne(${it.id})">
-          <td>#${it.id}</td>
-          <td>${it.created_at.replace('T', ' ')}</td>
-          <td><span class="badge ${it.status}">${it.status}</span></td>
-          <td>${it.inference_ms}ms</td>
-          <td>${it.reason}</td>
-        </tr>`).join('');
+      tbody.textContent = '';
+      if (!data.items.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 5;
+        td.className = 'muted';
+        td.textContent = '暂无记录，请先上传一张工地照片';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+      for (const it of data.items) {
+        const tr = document.createElement('tr');
+        tr.className = 'clickable';
+        tr.addEventListener('click', () => loadOne(it.id));
+
+        const tdId = document.createElement('td');
+        tdId.textContent = '#' + it.id;
+
+        const tdTime = document.createElement('td');
+        tdTime.textContent = String(it.created_at || '').replace('T', ' ');
+
+        const tdStatus = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = 'badge ' + (['ISSUE', 'NO_ISSUE_FOUND', 'REVIEW'].includes(it.status) ? it.status : 'REVIEW');
+        badge.textContent = it.status;
+        tdStatus.appendChild(badge);
+
+        const tdMs = document.createElement('td');
+        tdMs.textContent = it.inference_ms + 'ms';
+
+        const tdReason = document.createElement('td');
+        tdReason.textContent = it.reason;
+
+        tr.append(tdId, tdTime, tdStatus, tdMs, tdReason);
+        tbody.appendChild(tr);
+      }
     }
 
     async function loadOne(id) {
@@ -235,13 +263,14 @@
       input.value = '';
       sendBtn.disabled = true;
 
-      activeChatController = new AbortController();
+      const controller = new AbortController();
+      activeChatController = controller;
       try {
         const res = await fetch('/api/chat/stream', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: text, thread_id: threadId }),
-          signal: activeChatController.signal,
+          signal: controller.signal,
         });
         if (!res.ok) {
           const err = await res.json().catch(() => ({ detail: '服务异常' }));
@@ -289,8 +318,10 @@
           textSpan.textContent = '⚠️ 网络请求失败，请检查后端服务状态。';
         }
       } finally {
-        activeChatController = null;
-        sendBtn.disabled = false;
+        if (activeChatController === controller) {
+          activeChatController = null;
+          sendBtn.disabled = false;
+        }
         refreshHealth();
       }
     }

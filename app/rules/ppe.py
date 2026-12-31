@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import yaml
 
 from app.vision.detector import Detection
@@ -48,13 +49,16 @@ def evaluate_ppe_rules(detections: list[Detection], config: dict[str, Any]) -> R
     confirmed: dict[str, list[float]] = {}
     suspected: dict[str, list[float]] = {}
 
-    eps = 1e-5  # 消除 ONNX float32 精度误差（如 float32(0.45) = 0.449999988）导致的边界误判
+    # 统一使用 float32 精度比较，既消除 ONNX float32(0.45) 误差，又不会把 0.449995 误判为 ISSUE
+    issue_f32 = np.float32(issue_thres)
+    review_f32 = np.float32(review_thres)
     for det in detections:
         if det.class_name not in violation_set:
             continue
-        if det.confidence + eps >= issue_thres:
+        conf_f32 = np.float32(det.confidence)
+        if conf_f32 >= issue_f32:
             confirmed.setdefault(det.class_name, []).append(det.confidence)
-        elif det.confidence + eps >= review_thres:
+        elif conf_f32 >= review_f32:
             suspected.setdefault(det.class_name, []).append(det.confidence)
 
     if confirmed:

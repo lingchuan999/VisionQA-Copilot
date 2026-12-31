@@ -40,6 +40,16 @@ class TestStage6FastAPI(unittest.TestCase):
         bad = self.client.post("/api/inspections", files={"file": ("evil.txt", b"hello", "text/plain")})
         self.assertEqual(bad.status_code, 400)
 
+        # 传非法 captured_at (防 XSS 注入) 应返回 400
+        sample_img = sorted(Path("datasets/construction-ppe/images/val").glob("*.jpg"))[0]
+        with sample_img.open("rb") as fh:
+            bad_ts = self.client.post(
+                "/api/inspections",
+                files={"file": (sample_img.name, fh, "image/jpeg")},
+                data={"captured_at": "<script>alert(1)</script>"},
+            )
+        self.assertEqual(bad_ts.status_code, 400)
+
     def test_upload_real_image_and_stats(self) -> None:
         sample_img = sorted(Path("datasets/construction-ppe/images/val").glob("*.jpg"))[0]
         with sample_img.open("rb") as fh:

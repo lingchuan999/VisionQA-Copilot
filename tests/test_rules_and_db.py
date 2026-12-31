@@ -56,6 +56,10 @@ class TestPPERulesAndDB(unittest.TestCase):
         dec_issue = evaluate_ppe_rules([Detection(6, "no_helmet", f32_045, 10, 10, 50, 50)], self.cfg)
         self.assertEqual(dec_issue.status, "ISSUE")
 
+        # 严格低于 0.45 的值（0.449995）必须判为 REVIEW，不得因容差过大误判为 ISSUE
+        dec_below = evaluate_ppe_rules([Detection(6, "no_helmet", 0.449995, 10, 10, 50, 50)], self.cfg)
+        self.assertEqual(dec_below.status, "REVIEW")
+
         # 精确 0.25 在 float32 下必须稳定判为 REVIEW（疑似违规），而非 NO_ISSUE_FOUND
         f32_025 = float(np.float32(0.25))
         dec_review = evaluate_ppe_rules(
