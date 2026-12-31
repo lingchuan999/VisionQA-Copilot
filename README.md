@@ -1,5 +1,10 @@
 # VisionQA Copilot — 工业安全私有化视觉巡检与 AI 问答助手
 
+[![VisionQA CI](https://github.com/lingchuan999/VisionQA-Copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/lingchuan999/VisionQA-Copilot/actions/workflows/ci.yml)
+![Hardware](https://img.shields.io/badge/Hardware-RTX%204050%206GB%20%2B%20i7--14650HX-76B900)
+![Stack](https://img.shields.io/badge/Stack-YOLO11n%20%7C%20ONNX%20%7C%20FastAPI%20%7C%20LangChain%20v1%20%7C%20vLLM-blue)
+![License](https://img.shields.io/badge/License-MIT-green)
+
 > **面向工业安全与产线质检私有化场景（数据不出内网）的全栈「训练 + 部署 + 应用」AI 系统**：自训练 `YOLO11n` 视觉检测模型并导出纯 CPU `ONNX Runtime` 推理，结合 `FastAPI + SQLite` 构建配置驱动的巡检业务后台，基于 **`LangChain v1` + `LangGraph SqliteSaver` + CPU 中文 `RAG (bge-small-zh-v1.5 + FAISS)` + `llama.cpp / vLLM` 双推理后端** 实现自然语言查数、SOP 规范检索与流式问答，并在消费级 **RTX 4050 (6GB)** 上完成双推理部署方案并发压测与 30 题严格业务回归评测。
 
 ---
