@@ -173,12 +173,13 @@ class SOPVectorStore:
         hits.sort(key=lambda x: x["score"], reverse=True)
         hits = hits[:top_k]
 
-        best_score = hits[0]["score"] if hits else 0.0
-        matched = best_score >= min_score
+        # 关键防绕过：拒答门槛严格基于原始向量相似度，词法加权仅用于 Top-K 重排，避免“游戏升级攻略”等通用词绕过拒答
+        best_vector_score = max((h["vector_score"] for h in hits), default=0.0)
+        matched = best_vector_score >= min_score
         return {
             "query": query,
             "matched": matched,
-            "best_score": best_score,
+            "best_score": round(best_vector_score, 4),
             "min_score": min_score,
             "results": hits if matched else [],
             "message": "检索命中相关安全规范" if matched else "知识库中未找到与该问题直接相关的工地安全规范，请拒绝编造回答。",

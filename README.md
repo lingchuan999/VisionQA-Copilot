@@ -85,7 +85,9 @@ flowchart TD
 | 评分口径 | 总通过率 | 工具路由准确率 | 单次详情 (6) | SQL 统计 (6) | SOP 规范 (10) | 双工具联动 (4) | 超纲拒答 (4) | 平均耗时 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | 初版宽松评分（初版 Prompt） | `17/30 (56.7%)` | `73.3%` | `6/6` | `4/6` | `3/10` | `1/4` | `3/4` | `1.13 s` |
-| **终审严格评分（Hybrid Search + 串行两步调用 + 精确工具集）** | **`25/30 (83.3%)`** | **`90.0%`** | `5/6` | `5/6` | **`9/10`** | **`2/4`** | **`4/4`** | **`1.19 s`** |
+| **终审自动严格评分（Hybrid 重排 + 串行两步调用 + 精确工具集）** | **`25/30 (83.3%)`** | **`90.0%`** | `5/6` | `5/6` | **`9/10`** | **`2/4`** | **`4/4`** | **`1.19 s`** |
+
+*(注：人工逐题复核发现 3 条自动脚本字符子串/编造文件名误判，剔除后可信人工复核通过率为 **`22/30 (73.3%)`**。)*
 
 ---
 
@@ -121,8 +123,8 @@ bash deploy/start_vllm.sh
 
 ### 4. 自动化测试与 30 题严格回归评测
 ```bash
-# 单元测试 + FastAPI 集成测试（覆盖三态规则、SQLite 幂等、非法文件拦截、离线降级、SqliteSaver 重启记忆）
-.venv-app/bin/python -m unittest -v tests/test_rules_and_db.py tests/test_api_stage6.py tests/test_agent_stage10.py
+# 单元测试 + FastAPI 与桥接器集成测试（共 8 项：三态规则、SQLite 幂等、离线降级、SqliteSaver 重启记忆、断网重试）
+.venv-app/bin/python -m unittest -v tests/test_rules_and_db.py tests/test_api_stage6.py tests/test_agent_stage10.py tests/test_bridge.py
 
 # 30 题严格业务回归评测（自动从 benchmarks/fixtures_inspections.json 构建临时库，无需预先跑图）
 .venv-app/bin/python benchmarks/eval_agent.py

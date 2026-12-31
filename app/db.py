@@ -94,7 +94,7 @@ class InspectionDB:
 
             cur = conn.execute(
                 """
-                INSERT INTO inspections (
+                INSERT OR IGNORE INTO inspections (
                     request_id, profile_id, created_at, image_path,
                     status, reason, issues_json, model_version, config_version, inference_ms
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -105,6 +105,11 @@ class InspectionDB:
                     model_version, config_version, inference_ms,
                 ),
             )
+            if cur.rowcount == 0:
+                existing = conn.execute(
+                    "SELECT id FROM inspections WHERE request_id = ?", (request_id,)
+                ).fetchone()
+                return int(existing["id"]), False
             insp_id = int(cur.lastrowid)
 
             if detections:
