@@ -44,7 +44,20 @@ flowchart TD
 
 ---
 
-## 二、真实实验与压测数据（全部基于本机实测，经 Codex CLI 交叉核验）
+## 二、实测可视化与实验数据（全部基于本机实测与独立复算）
+
+<table>
+  <tr>
+    <td width="46%">
+      <img src="docs/figures/ppe_detection_demo.jpg" alt="YOLO11n 自训 PPE 检测效果" />
+      <p align="center"><sub>自训 YOLO11n-640 实测检测效果（绿框合规 / 红框违规）</sub></p>
+    </td>
+    <td width="54%">
+      <img src="docs/figures/error_analysis_demo.jpg" alt="左真值 vs 右预测错漏检分析" />
+      <p align="center"><sub>Error Analysis：左 Ground Truth vs 右模型预测（定位远景极小目标漏检边界）</sub></p>
+    </td>
+  </tr>
+</table>
 
 测试宿主机：**Intel Core i7-14650HX + 16GB RAM + NVIDIA RTX 4050 Laptop GPU (6GB VRAM) + Ubuntu 24.04**。
 
