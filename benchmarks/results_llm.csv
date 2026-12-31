@@ -1,0 +1,5 @@
+group,backend,model_format,concurrency,requests,success_rate,ttft_p50_ms,ttft_p95_ms,e2e_p50_ms,e2e_p95_ms,total_tokens,wall_s,throughput_tps,peak_vram_mib
+A1,llama.cpp,1.5B-GGUF-Q4_K_M,1,16,1.0,11.4,11.8,467.0,783.7,1216,7.48,162.5,1217
+A2,llama.cpp,1.5B-GGUF-Q4_K_M,8,16,1.0,75.1,136.7,1435.0,1670.6,1345,2.89,465.8,1333
+B1,vLLM,1.5B-FP16,1,16,1.0,39.4,42.5,2036.3,2305.4,1621,29.17,55.6,4045
+B2,vLLM,1.5B-FP16,8,16,1.0,59.1,81.1,2352.5,2476.6,1615,4.9,329.9,4071
