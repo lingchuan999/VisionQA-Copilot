@@ -128,15 +128,25 @@ class VisionQACopilot:
         ) -> str:
             """用 SQLite 精确统计工地已发生的巡检总数、异常率、各违规类型次数及排名。仅用于查询历史检测数据，不用于查安全制度。"""
             stats = db.query_stats(start_date=start_date, end_date=end_date, issue_type=issue_type)
-            if issue_type and stats["issue_breakdown"]:
-                it = stats["issue_breakdown"][0]
+            if issue_type:
+                if stats["issue_breakdown"]:
+                    it = stats["issue_breakdown"][0]
+                    return json.dumps(
+                        {
+                            "filtered_issue_type": it["type"],
+                            "label_zh": it["label_zh"],
+                            "affected_inspections": it["affected_inspections"],
+                            "total_instances": it["total_instances"],
+                            "summary": f"{it['label_zh']}({it['type']})共涉及 {it['affected_inspections']} 次检查，累计 {it['total_instances']} 处异常。",
+                        },
+                        ensure_ascii=False,
+                    )
                 return json.dumps(
                     {
-                        "filtered_issue_type": it["type"],
-                        "label_zh": it["label_zh"],
-                        "affected_inspections": it["affected_inspections"],
-                        "total_instances": it["total_instances"],
-                        "summary": f"{it['label_zh']}({it['type']})共涉及 {it['affected_inspections']} 次检查，累计 {it['total_instances']} 处异常。",
+                        "filtered_issue_type": issue_type,
+                        "affected_inspections": 0,
+                        "total_instances": 0,
+                        "summary": f"{issue_type} 在指定范围内共涉及 0 次检查，累计 0 处异常。",
                     },
                     ensure_ascii=False,
                 )

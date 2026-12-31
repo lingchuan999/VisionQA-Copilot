@@ -77,6 +77,60 @@ class TestStage10DegradationAndMemory(unittest.TestCase):
             finally:
                 c2.close()
 
+    def test_rag_init_failure_keeps_vision_alive(self) -> None:
+        """RAG 知识库目录损坏/为空导致初始化失败时，FastAPI 仍须启动，左侧视觉检测 100% 可用。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            empty_kb = tmp_path / "empty_knowledge"
+            empty_kb.mkdir()
+            settings = AppSettings(
+                profile_config=Path("configs/ppe.yaml"),
+                db_path=tmp_path / "visionqa.db",
+                checkpoint_db_path=tmp_path / "checkpoints.db",
+                upload_dir=tmp_path / "uploads",
+                knowledge_dir=empty_kb,
+                faiss_index_dir=tmp_path / "faiss_empty",
+            )
+            with TestClient(create_app(settings)) as client:
+                h = client.get("/health").json()
+                self.assertEqual(h["status"], "degraded")
+                self.assertTrue(h["vision_ready"])
+                self.assertFalse(h["rag_ready"])
+                self.assertEqual(client.post("/api/chat", json={"message": "你好"}).status_code, 503)
+
+                sample_img = sorted(Path("datasets/construction-ppe/images/val").glob("*.jpg"))[0]
+                with sample_img.open("rb") as fh:
+                    up = client.post("/api/inspections", files={"file": (sample_img.name, fh, "image/jpeg")})
+                self.assertEqual(up.status_code, 200)
+
+    def test_query_stats_zero_match_returns_zero(self) -> None:
+        """库中仅有 no_vest 时，查 no_helmet 必须返回 0 而非把全局统计甩给大模型。"""
+        import json
+        from app.rules.ppe import RuleDecision
+        from app.vision.detector import Detection
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            db = InspectionDB(tmp_path / "visionqa.db")
+            db.save_inspection(
+                request_id="only-vest",
+                profile_id="ppe_v1",
+                image_path="v.jpg",
+                decision=RuleDecision("ISSUE", "未穿反光衣", [{"type": "no_vest", "label_zh": "未穿反光衣", "count": 1, "max_confidence": 0.8}]),
+                detections=[Detection(11, "no_vest", 0.8, 0, 0, 50, 50)],
+                model_version="v1",
+                config_version="1.0.0",
+                inference_ms=15.0,
+            )
+            copilot = VisionQACopilot(db=db, sop_store=SOPVectorStore())
+            try:
+                stats_tool = next(t for t in copilot.tools if t.name == "query_inspection_stats")
+                res = json.loads(stats_tool.invoke({"issue_type": "no_helmet"}))
+                self.assertEqual(res["affected_inspections"], 0)
+                self.assertEqual(res["total_instances"], 0)
+            finally:
+                copilot.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -48,6 +48,22 @@ class TestPPERulesAndDB(unittest.TestCase):
         self.assertEqual(d_issue.status, "ISSUE")
         self.assertEqual({it["type"] for it in d_issue.issues}, {"no_helmet", "no_vest"})
 
+    def test_float32_boundary_thresholds(self) -> None:
+        import numpy as np
+
+        # 精确 0.45 在 float32 下会变成 0.44999998807907104，必须稳定判为 ISSUE 而非 REVIEW
+        f32_045 = float(np.float32(0.45))
+        dec_issue = evaluate_ppe_rules([Detection(6, "no_helmet", f32_045, 10, 10, 50, 50)], self.cfg)
+        self.assertEqual(dec_issue.status, "ISSUE")
+
+        # 精确 0.25 在 float32 下必须稳定判为 REVIEW（疑似违规），而非 NO_ISSUE_FOUND
+        f32_025 = float(np.float32(0.25))
+        dec_review = evaluate_ppe_rules(
+            [Detection(5, "Person", 0.90, 0, 0, 100, 200), Detection(6, "no_helmet", f32_025, 10, 10, 50, 50)],
+            self.cfg,
+        )
+        self.assertEqual(dec_review.status, "REVIEW")
+
     def test_db_idempotency_and_stats(self) -> None:
         dets = [
             Detection(6, "no_helmet", 0.82, 1, 2, 30, 40),

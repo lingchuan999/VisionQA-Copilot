@@ -134,11 +134,12 @@ class ONNXVisionDetector:
         x2 = boxes_xywh[:, 0] + boxes_xywh[:, 2] / 2.0
         y2 = boxes_xywh[:, 1] + boxes_xywh[:, 3] / 2.0
 
-        # 按类别偏移坐标后再做 NMS，确保不同类别（如 Person 与 helmet）不会互相抑制
+        # 按类别偏移坐标后再做 NMS；NMS 阈值略减 1e-6，防止刚好等于 conf_thres (如 0.25) 的边界框被 OpenCV 严格大于过滤掉
         max_wh = 7680.0
         offsets = class_ids.astype(np.float32) * max_wh
         nms_boxes = np.stack([x1 + offsets, y1 + offsets, x2 - x1, y2 - y1], axis=1).tolist()
-        indices = cv2.dnn.NMSBoxes(nms_boxes, confidences.tolist(), conf_thres, iou_thres)
+        nms_score_thres = max(0.0, conf_thres - 1e-6)
+        indices = cv2.dnn.NMSBoxes(nms_boxes, confidences.tolist(), nms_score_thres, iou_thres)
         if len(indices) == 0:
             return []
 

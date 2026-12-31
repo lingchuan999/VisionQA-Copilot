@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import hashlib
 import json
 import time
@@ -83,11 +84,12 @@ class EventCameraBridge:
                     summary["skipped_local"] += 1
                     continue
                 try:
+                    captured_at = datetime.fromtimestamp(img_path.stat().st_mtime).isoformat(timespec="seconds")
                     with img_path.open("rb") as fh:
                         resp = client.post(
                             f"{self.server_url}/api/inspections",
                             files={"file": (img_path.name, fh, "image/jpeg")},
-                            data={"request_id": req_id},
+                            data={"request_id": req_id, "captured_at": captured_at},
                         )
                     if resp.status_code == 200:
                         body = resp.json()
@@ -124,12 +126,19 @@ def main() -> None:
     parser.add_argument("--once", action="store_true", help="仅扫描一次后退出")
     args = parser.parse_args()
 
-    bridge = EventCameraBridge(watch_dir=args.watch_dir, server_url=args.server_url, state_path=args.state_path)
+    watch_abs = Path(args.watch_dir).resolve()
+    if not watch_abs.exists() or not watch_abs.is_dir():
+        raise SystemExit(f"错误：监听目录不存在或不可访问: {watch_abs}")
+
+    bridge = EventCameraBridge(watch_dir=watch_abs, server_url=args.server_url, state_path=args.state_path)
     if args.once:
-        print("扫描汇总:", json.dumps(bridge.scan_once(), ensure_ascii=False))
+        res = bridge.scan_once()
+        print("扫描汇总:", json.dumps(res, ensure_ascii=False))
+        if res["scanned"] == 0:
+            print(f"提示：目录 {watch_abs} 当前无单帧图片（若对接 EventCamera，请确认已开启单帧原图导出，而非 --no-evidence 模式）")
         return
 
-    print(f"开始监听目录: {args.watch_dir} -> {args.server_url} (轮询间隔 {args.interval}s)")
+    print(f"开始监听目录: {watch_abs} -> {args.server_url} (轮询间隔 {args.interval}s)")
     while True:
         bridge.scan_once()
         time.sleep(args.interval)

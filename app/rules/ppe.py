@@ -48,12 +48,13 @@ def evaluate_ppe_rules(detections: list[Detection], config: dict[str, Any]) -> R
     confirmed: dict[str, list[float]] = {}
     suspected: dict[str, list[float]] = {}
 
+    eps = 1e-5  # 消除 ONNX float32 精度误差（如 float32(0.45) = 0.449999988）导致的边界误判
     for det in detections:
         if det.class_name not in violation_set:
             continue
-        if det.confidence >= issue_thres:
+        if det.confidence + eps >= issue_thres:
             confirmed.setdefault(det.class_name, []).append(det.confidence)
-        elif det.confidence >= review_thres:
+        elif det.confidence + eps >= review_thres:
             suspected.setdefault(det.class_name, []).append(det.confidence)
 
     if confirmed:

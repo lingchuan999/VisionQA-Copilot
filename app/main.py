@@ -54,22 +54,30 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
 
     detector = ONNXVisionDetector(profile_cfg["model"]["onnx_path"], profile_cfg["model"]["meta_path"])
     db = InspectionDB(cfg_settings.db_path)
-    sop_store = SOPVectorStore(
-        knowledge_dir=cfg_settings.knowledge_dir,
-        index_dir=cfg_settings.faiss_index_dir,
-    )
-    copilot = VisionQACopilot(
-        db=db,
-        sop_store=sop_store,
-        llm_base_url=cfg_settings.llm_base_url,
-        llm_model=cfg_settings.llm_model,
-        checkpoint_db_path=cfg_settings.checkpoint_db_path,
-    )
+
+    # RAG / Agent 初始化失败（如完全断网且无 BGE 缓存）不得拖垮左侧纯 CPU 视觉检测主服务
+    copilot: VisionQACopilot | None = None
+    copilot_init_error: str | None = None
+    try:
+        sop_store = SOPVectorStore(
+            knowledge_dir=cfg_settings.knowledge_dir,
+            index_dir=cfg_settings.faiss_index_dir,
+        )
+        copilot = VisionQACopilot(
+            db=db,
+            sop_store=sop_store,
+            llm_base_url=cfg_settings.llm_base_url,
+            llm_model=cfg_settings.llm_model,
+            checkpoint_db_path=cfg_settings.checkpoint_db_path,
+        )
+    except Exception as exc:
+        copilot_init_error = f"{type(exc).__name__}: {exc}"
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         yield
-        copilot.close()
+        if copilot is not None:
+            copilot.close()
 
     app = FastAPI(title="VisionQA Copilot", version="1.0.0", lifespan=lifespan)
     app.mount("/uploads", StaticFiles(directory=str(cfg_settings.upload_dir)), name="uploads")
@@ -84,18 +92,27 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
 
     @app.get("/health")
     def health() -> dict[str, Any]:
-        llm_ok = copilot.check_llm_health()
+        rag_ok = copilot is not None
+        llm_ok = copilot.check_llm_health() if copilot is not None else False
+        all_ok = rag_ok and llm_ok
+        if all_ok:
+            msg = "全链路正常"
+        elif not rag_ok:
+            msg = f"RAG/助手未就绪（{copilot_init_error}），已降级：左侧视觉检测与统计 100% 可用"
+        else:
+            msg = "本地大模型离线，已优雅降级：左侧视觉检测与统计 100% 可用"
         return {
-            "status": "ok" if llm_ok else "degraded",
+            "status": "ok" if all_ok else "degraded",
             "vision_ready": True,
+            "rag_ready": rag_ok,
             "llm_ready": llm_ok,
             "profile_id": profile_cfg["profile_id"],
             "model_version": detector.model_version,
             "llm_model": cfg_settings.llm_model,
-            "message": "全链路正常" if llm_ok else "本地大模型离线，已优雅降级：左侧视觉检测与统计 100% 可用",
+            "message": msg,
         }
 
-    def _process_image_sync(raw_bytes: bytes, req_id: str) -> dict[str, Any]:
+    def _process_image_sync(raw_bytes: bytes, req_id: str, captured_at: str | None = None) -> dict[str, Any]:
         """同步执行解码、CPU ONNX 推理、画框落盘与 SQLite 入库，交由线程池避免阻塞事件循环。"""
         arr = np.frombuffer(raw_bytes, dtype=np.uint8)
         bgr_img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
@@ -115,16 +132,21 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         if not cv2.imwrite(str(annotated_path), draw_detections(bgr_img, dets)):
             raise HTTPException(status_code=500, detail="标注结果图保存失败")
 
-        insp_id, created = db.save_inspection(
-            request_id=req_id,
-            profile_id=profile_cfg["profile_id"],
-            image_path=f"/uploads/{annotated_name}",
-            decision=decision,
-            detections=dets,
-            model_version=detector.model_version,
-            config_version=str(profile_cfg["config_version"]),
-            inference_ms=infer_ms,
-        )
+        try:
+            insp_id, created = db.save_inspection(
+                request_id=req_id,
+                profile_id=profile_cfg["profile_id"],
+                image_path=f"/uploads/{annotated_name}",
+                decision=decision,
+                detections=dets,
+                model_version=detector.model_version,
+                config_version=str(profile_cfg["config_version"]),
+                inference_ms=infer_ms,
+                created_at=(captured_at or "").strip() or None,
+            )
+        except Exception:
+            annotated_path.unlink(missing_ok=True)
+            raise
         if not created and annotated_path.exists():
             annotated_path.unlink(missing_ok=True)
         record = db.get_inspection(insp_id)
@@ -134,6 +156,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     async def create_inspection(
         file: UploadFile = File(...),
         request_id: str | None = Form(default=None),
+        captured_at: str | None = Form(default=None),
     ) -> dict[str, Any]:
         ext = Path(file.filename or "").suffix.lower()
         if ext not in ALLOWED_EXTS:
@@ -144,7 +167,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             raise HTTPException(status_code=400, detail="图片为空或超过 10MB 大小限制")
 
         req_id = (request_id or "").strip() or uuid.uuid4().hex
-        return await run_in_threadpool(_process_image_sync, raw_bytes, req_id)
+        return await run_in_threadpool(_process_image_sync, raw_bytes, req_id, captured_at)
 
     @app.get("/api/inspections")
     def list_inspections(limit: int = Query(default=20, ge=1, le=100)) -> dict[str, Any]:
@@ -167,6 +190,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
 
     @app.post("/api/chat")
     def chat(req: ChatRequest) -> dict[str, Any]:
+        if copilot is None:
+            raise HTTPException(status_code=503, detail=f"RAG/助手未就绪（{copilot_init_error}），左侧视觉检测仍可正常使用。")
         if not copilot.check_llm_health():
             raise HTTPException(
                 status_code=503,
@@ -179,6 +204,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
 
     @app.post("/api/chat/stream")
     def chat_stream(req: ChatRequest) -> StreamingResponse:
+        if copilot is None:
+            raise HTTPException(status_code=503, detail=f"RAG/助手未就绪（{copilot_init_error}），左侧视觉检测仍可正常使用。")
         if not copilot.check_llm_health():
             raise HTTPException(
                 status_code=503,

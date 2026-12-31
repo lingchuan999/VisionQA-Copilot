@@ -28,7 +28,7 @@
     .REVIEW { background:rgba(245,158,11,.2); color:#fcd34d; border:1px solid var(--amber); }
     .tool-tag { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(59,130,246,.2); border:1px solid var(--blue); color:#93c5fd; margin:0 6px 6px 0; }
     .preview-img { width:100%; max-height:400px; object-fit:contain; border-radius:8px; background:#0b1220; border:1px solid var(--border); margin-top:12px; display:none; }
-    .stats-grid { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+    .stats-grid { display:grid; grid-template-columns: repeat(5, 1fr); gap:10px; }
     .stat-box { background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:10px; text-align:center; }
     .stat-box .num { font-size:22px; font-weight:700; }
     .stat-box .lbl { font-size:12px; color:var(--muted); margin-top:4px; }
@@ -73,9 +73,10 @@
         <h2>2. 巡检统计看板（实时读取 SQLite）</h2>
         <div class="stats-grid">
           <div class="stat-box"><div id="stTotal" class="num">0</div><div class="lbl">总巡检次数</div></div>
-          <div class="stat-box"><div id="stIssue" class="num" style="color:var(--red);">0</div><div class="lbl">异常次数</div></div>
+          <div class="stat-box"><div id="stIssue" class="num" style="color:var(--red);">0</div><div class="lbl">异常(ISSUE)</div></div>
+          <div class="stat-box"><div id="stReview" class="num" style="color:var(--amber);">0</div><div class="lbl">复核(REVIEW)</div></div>
           <div class="stat-box"><div id="stOk" class="num" style="color:var(--green);">0</div><div class="lbl">未见异常</div></div>
-          <div class="stat-box"><div id="stRate" class="num">0%</div><div class="lbl">异常率</div></div>
+          <div class="stat-box"><div id="stRate" class="num">0.0%</div><div class="lbl">异常率</div></div>
         </div>
         <div id="breakdownText" class="muted" style="margin-top:10px;"></div>
       </div>
@@ -116,10 +117,13 @@
 
   <script>
     let threadId = localStorage.getItem('visionqa_thread_id') || ('web-' + Math.random().toString(36).slice(2, 10));
+    let activeChatController = null;
     localStorage.setItem('visionqa_thread_id', threadId);
     document.getElementById('threadHint').textContent = '当前会话 thread_id: ' + threadId;
 
     function resetThread() {
+      if (activeChatController) { activeChatController.abort(); activeChatController = null; }
+      document.getElementById('sendBtn').disabled = false;
       threadId = 'web-' + Math.random().toString(36).slice(2, 10);
       localStorage.setItem('visionqa_thread_id', threadId);
       document.getElementById('threadHint').textContent = '当前会话 thread_id: ' + threadId;
@@ -173,8 +177,9 @@
       const s = await res.json();
       document.getElementById('stTotal').textContent = s.total_inspections;
       document.getElementById('stIssue').textContent = s.status_counts.ISSUE || 0;
+      document.getElementById('stReview').textContent = s.status_counts.REVIEW || 0;
       document.getElementById('stOk').textContent = s.status_counts.NO_ISSUE_FOUND || 0;
-      document.getElementById('stRate').textContent = Math.round((s.issue_rate || 0) * 100) + '%';
+      document.getElementById('stRate').textContent = ((s.issue_rate || 0) * 100).toFixed(1) + '%';
       const bd = (s.issue_breakdown || []).map(x => `${x.label_zh}: ${x.affected_inspections}次(${x.total_instances}处)`).join(' · ');
       document.getElementById('breakdownText').textContent = bd ? '高频违规排行：' + bd : '暂无违规明细';
     }
@@ -207,6 +212,7 @@
     async function sendChat() {
       const input = document.getElementById('chatInput');
       const sendBtn = document.getElementById('sendBtn');
+      if (sendBtn.disabled) return;
       const text = input.value.trim();
       if (!text) return;
 
@@ -229,11 +235,13 @@
       input.value = '';
       sendBtn.disabled = true;
 
+      activeChatController = new AbortController();
       try {
         const res = await fetch('/api/chat/stream', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: text, thread_id: threadId }),
+          signal: activeChatController.signal,
         });
         if (!res.ok) {
           const err = await res.json().catch(() => ({ detail: '服务异常' }));
@@ -277,8 +285,11 @@
           textSpan.textContent = (started ? textSpan.textContent + '\n\n' : '') + '⚠️ 回答意外中断，请重试。';
         }
       } catch (e) {
-        textSpan.textContent = '⚠️ 网络请求失败，请检查后端服务状态。';
+        if (e.name !== 'AbortError') {
+          textSpan.textContent = '⚠️ 网络请求失败，请检查后端服务状态。';
+        }
       } finally {
+        activeChatController = null;
         sendBtn.disabled = false;
         refreshHealth();
       }
