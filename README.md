@@ -139,6 +139,15 @@ docker run --rm --network host \
 ```
 *(完全离线环境交付时，请提前将 HuggingFace 缓存的 `BAAI/bge-small-zh-v1.5` 挂载至容器内 `/root/.cache/huggingface`。)*
 
+### 6. 与端侧 `EventCamera` 跨设备协同（可选轻量桥接）
+保持 `EventCamera`（Jetson 端侧 C++/TensorRT）与本项目两个仓库独立，通过 [tools/eventcamera_bridge.py](tools/eventcamera_bridge.py) 监听边缘端抓拍目录，异步推送至 `POST /api/inspections`（以图片 SHA-256 作 `request_id` 幂等防重，断网自动重试不阻塞摄像头主画面）：
+```bash
+.venv-app/bin/python tools/eventcamera_bridge.py \
+  --watch-dir /path/to/eventcamera_captures \
+  --server-url http://127.0.0.1:8000 \
+  --interval 2.0
+```
+
 ---
 
 ## 四、已知边界与后续优化方向
